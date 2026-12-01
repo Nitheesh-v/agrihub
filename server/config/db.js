@@ -1,13 +1,35 @@
 const mongoose = require("mongoose");
+const { env } = require("./env");
+const logger = require("../utils/logger");
 
-const connectDB = async () => {
-  try {
-    await mongoose.connect(process.env.MONGO_URI);
-    console.log("MongoDB Connected");
-  } catch (error) {
-    console.log(error);
-    process.exit(1);
-  }
-};
+/**
+ * Connect to MongoDB.
+ *
+ * Exported so the HTTP server can await a live database before it starts
+ * accepting traffic, and so tests can reuse the same code path.
+ */
+async function connectDB() {
+  mongoose.set("strictQuery", true);
 
-module.exports = connectDB;
+  await mongoose.connect(env.MONGO_URI, {
+    serverSelectionTimeoutMS: 10000,
+  });
+
+  logger.info("MongoDB connected");
+
+  mongoose.connection.on("error", (err) => {
+    logger.error("MongoDB connection error", err.message);
+  });
+
+  mongoose.connection.on("disconnected", () => {
+    logger.warn("MongoDB disconnected");
+  });
+
+  return mongoose.connection;
+}
+
+async function disconnectDB() {
+  await mongoose.connection.close();
+}
+
+module.exports = { connectDB, disconnectDB };

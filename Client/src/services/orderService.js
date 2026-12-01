@@ -1,19 +1,6 @@
 import API from "./api";
 
-// Place order
-
-
-
-export const createOrder = (data, token) => {
-  return API.post("/api/orders", data, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-};
-
-// Get my orders
-export const getMyOrders = (token) =>
-  API.get("/api/orders/my", {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export const createOrder = (data) => API.post("/orders", data);
+export const getMyOrders = () => API.get("/orders/my");
+export const getReceivedOrders = () => API.get("/orders/received");
+export const getOrder = (id) => API.get(`/orders/${id}`);

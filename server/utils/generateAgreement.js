@@ -1,101 +1,103 @@
+const money = (value) =>
+  `Rs. ${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
+const formatDate = (value) =>
+  value ? new Date(value).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "Not specified";
+
+/**
+ * Render the plain-text contract agreement.
+ *
+ * Callers MUST pass populated documents. The previous version was called with a
+ * raw ObjectId for `farmer`, so every generated agreement read "Farmer" and
+ * "Company" instead of the real names.
+ *
+ * @param {object} contract  Contract document with `company` populated
+ * @param {object} farmer    User document (the approved farmer)
+ */
 const generateAgreement = (contract, farmer) => {
-  // ✅ Get company & farmer details
-  const companyName = contract.company?.name || "Company";
-  const companyEmail = contract.company?.email || "N/A";
-
+  const companyName = contract.company?.companyDetails?.companyName ||
+    contract.company?.name ||
+    "Company";
+  const companyEmail = contract.company?.email || "not provided";
   const farmerName = farmer?.name || "Farmer";
+  const farmerEmail = farmer?.email || "not provided";
 
-  // ✅ Risk Sharing
-  let riskText = "Not Enabled";
-  if (contract.riskSharing?.enabled) {
-    riskText = `Farmer ${contract.riskSharing.farmerPercentage}% | Company ${contract.riskSharing.companyPercentage}%`;
-  }
+  const riskSharing = contract.riskSharing?.enabled
+    ? `Farmer bears ${contract.riskSharing.farmerPercentage}% / Company bears ${contract.riskSharing.companyPercentage}%`
+    : "Risk sharing not enabled for this contract.";
 
-  // ✅ Insurance
-  let insuranceText = "No Insurance";
-  if (contract.insurance?.provider) {
-    insuranceText = `
-Provider: ${contract.insurance.provider}
-Coverage: ₹${contract.insurance.coverageAmount}
-Status: ${contract.insurance.status}
-    `;
-  }
+  const insurance = contract.insurance?.provider
+    ? `Provider: ${contract.insurance.provider}\nCoverage: ${money(contract.insurance.coverageAmount)}\nStatus: ${contract.insurance.status}`
+    : "No crop insurance attached to this contract.";
+
+  const stages = (contract.paymentSchedule || [])
+    .map(
+      (stage, index) =>
+        `  ${index + 1}. ${String(stage.stage).padEnd(8)} ${money(stage.amount).padEnd(18)} due ${formatDate(stage.dueDate)}`
+    )
+    .join("\n") || "  No staged payments defined.";
+
+  const terms = [
+    "1. The Farmer agrees to cultivate and deliver the crop described above.",
+    "2. The Company agrees to purchase the crop at the agreed price.",
+    "3. Stage payments are released as each growth stage is completed and funded.",
+    "4. The final balance is settled on delivery of the harvest.",
+    "5. Risk sharing and insurance apply only where stated as enabled.",
+    "6. Either party may terminate before the agreement is signed by both parties.",
+  ].join("\n");
 
   return `
-CONTRACT AGREEMENT
+CONTRACT FARMING AGREEMENT
+==========================
 
-----------------------------------------
+CROP DETAILS
+------------
+Crop:      ${contract.cropName}
+Quantity:  ${contract.quantity} ${contract.unit || "kg"}
+Rate:      ${money(contract.price)} per ${contract.unit || "kg"}
+Location:  ${contract.location || "Not specified"}
+Harvest:   ${formatDate(contract.expectedHarvestDate)}
 
-Crop: ${contract.cropName}
-Quantity: ${contract.quantity}
-Price: Rs. ${contract.price}
-Location: ${contract.location || "N/A"}
-
-----------------------------------------
-
+PARTIES
+-------
 Company: ${companyName}
-Email: ${companyEmail}
+Email:   ${companyEmail}
 
-Farmer: ${farmerName}
+Farmer:  ${farmerName}
+Email:   ${farmerEmail}
 
-----------------------------------------
+PAYMENT TERMS
+-------------
+Contract value:  ${money(contract.payment?.totalAmount)}
+Funded to date:  ${money(contract.payment?.fundedAmount)}
+Remaining:       ${money(contract.payment?.remainingAmount)}
 
-💰 Payment Details:
+Staged payments:
+${stages}
 
-Total Amount: Rs. ${contract.payment?.totalAmount || 0}
-Advance Paid: Rs. ${contract.payment?.advancePaid || 0}
-Remaining Amount: Rs. ${contract.payment?.remainingAmount || 0}
+RISK SHARING
+------------
+${riskSharing}
 
-----------------------------------------
+CROP INSURANCE
+--------------
+${insurance}
 
-📊 Risk Sharing:
-${riskText}
+TERMS & CONDITIONS
+------------------
+${terms}
 
-----------------------------------------
+SIGNATURES
+----------
+Farmer signed:  ${contract.agreement?.farmerSigned ? `Yes (${farmerName})` : "No"}
+Company signed: ${contract.agreement?.companySigned ? `Yes (${companyName})` : "No"}
 
-🌧️ Crop Insurance:
-${insuranceText}
+Farmer signature:  ${contract.agreement?.farmerSigned ? farmerName : "____________________"}
+Company signature: ${contract.agreement?.companySigned ? companyName : "____________________"}
 
-----------------------------------------
-
-📜 Terms & Conditions:
-
-1. Farmer agrees to cultivate and deliver the crop.
-2. Company agrees to purchase at agreed price.
-3. Payment will be completed after harvest.
-4. Risk sharing & insurance apply if enabled.
-
-----------------------------------------
-
-📅 Date: ${new Date().toLocaleDateString()}
-
-----------------------------------------
-
-✍️ Signatures:
-
-Farmer Signed: ${contract.agreement?.farmerSigned ? "Yes" : "No"}
-Company Signed: ${contract.agreement?.companySigned ? "Yes" : "No"}
-
-----------------------------------------
-
-Farmer Signature:
-${contract.agreement?.farmerSigned ? farmerName : "____________________"}
-
-Company Signature:
-${contract.agreement?.companySigned ? companyName : "____________________"}
-
-----------------------------------------
-
-Final Status:
-${
-  contract.agreement?.farmerSigned &&
-  contract.agreement?.companySigned
-    ? "Agreement Completed ✅"
-    : "Pending Signatures ⏳"
-}
-
-----------------------------------------
-`;
+Agreement generated on ${new Date().toLocaleString("en-IN")}.
+Document version ${contract.agreement?.version || 1}.
+`.trim();
 };
 
 module.exports = generateAgreement;

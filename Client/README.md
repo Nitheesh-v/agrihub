@@ -1,16 +1,28 @@
-# React + Vite
+# AgriHub client
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 + Vite single-page app. See the [root README](../README.md) for setup.
 
-Currently, two official plugins are available:
+```bash
+npm run dev     # proxy /api to http://127.0.0.1:5000
+npm run lint
+npm run build
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Layout
 
-## React Compiler
+| Path | Purpose |
+| --- | --- |
+| `src/components/ui/primitives.jsx` | Button, Card, Input, Select, Badge, Stat, Alert, EmptyState, Spinner |
+| `src/components/Toast.jsx` | Toast provider (replaces `alert()`) |
+| `src/hooks/useToast.js` | `useToast()` and `useAsyncData()` |
+| `src/hooks/useRazorpay.js` | Loads checkout, opens a server-created payment |
+| `src/services/` | One module per API domain; all go through `api.js` |
+| `src/pages/layouts/DashboardLayout.jsx` | The single shell used by all four roles |
+| `src/routes/ProtectedRoute.jsx` | Token, verification, and role guards |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Conventions
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+- Import through the `@/` alias.
+- Use the primitives and Tailwind utility classes — no new `<style>{...}</style>` blocks.
+- Never hardcode an API origin; leave `VITE_API_URL` unset in development.
+- Surface errors with `useToast()`, using `err.friendlyMessage` (set by the axios interceptor).

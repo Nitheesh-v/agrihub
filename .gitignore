@@ -1,19 +1,42 @@
 # dependencies
 node_modules
+.pnp
+.pnp.js
 
 # build output
 dist
 build
+dist-ssr
+*.local
 
-# env files
+# env files — never commit secrets
 .env
-.env.local
-.env.production
+.env.*
+!.env.example
+
+# uploaded verification documents
+server/uploads
+uploads
 
 # logs
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
 
-# OS files
+# test / coverage
+coverage
+
+# editor / OS
 .DS_Store
+Thumbs.db
+.idea
+.vscode/*
+!.vscode/extensions.json
+
+# misc
+*.tsbuildinfo
+.vite
+.eslintcache

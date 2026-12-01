@@ -1,47 +1,62 @@
-const express = require("express");
-require("dotenv").config();
-const paymentRoutes = require("./routes/paymentRoutes");
-const testRoutes = require("./routes/testRoutes");
-const contractRoutes = require("./routes/contractRoutes");
-const cropRoutes = require("./routes/cropRoutes");
-const orderRoutes = require("./routes/orderRoutes");
+const { assertEnv, env } = require("./config/env");
+const logger = require("./utils/logger");
 
+/**
+ * Entry point.
+ *
+ * Order matters: validate configuration, connect the database, and only then
+ * start listening. The previous version called `connectDB()` without awaiting
+ * it, so the API accepted traffic while Mongo was still connecting — which
+ * turned configuration errors into confusing runtime 500s.
+ */
+const start = async () => {
+  try {
+    assertEnv();
+  } catch (err) {
+    logger.error("Configuration error", err.message);
+    process.exit(1);
+  }
 
+  const { connectDB, disconnectDB } = require("./config/db");
+  const createApp = require("./app");
 
-const cors = require("cors");
+  try {
+    await connectDB();
+  } catch (err) {
+    logger.error("Could not connect to MongoDB", err.message);
+    process.exit(1);
+  }
 
+  const app = createApp();
 
-const connectDB = require("./config/db");
-const authRoutes = require("./routes/authRoutes");
+  // Bind to 0.0.0.0 so the app is reachable from containers and preview proxies,
+  // not just loopback.
+  const server = app.listen(env.PORT, "0.0.0.0", () => {
+    logger.info(`AgriHub API listening on port ${env.PORT} (${env.NODE_ENV})`);
+  });
 
-const app = express();
+  const shutdown = async (signal) => {
+    logger.info(`${signal} received, shutting down`);
+    server.close(async () => {
+      await disconnectDB();
+      process.exit(0);
+    });
+    // Force-exit if connections refuse to drain.
+    setTimeout(() => process.exit(1), 10000).unref();
+  };
 
-connectDB();
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
 
-app.use(cors());
-app.use(express.json());
+  process.on("unhandledRejection", (reason) => {
+    logger.error("Unhandled promise rejection", reason);
+  });
 
-app.use("/api/auth", authRoutes);
+  return server;
+};
 
-app.use("/api/test", testRoutes);
+if (require.main === module) {
+  start();
+}
 
-
-app.use("/api/contracts", contractRoutes);
-app.use("/api/crops", cropRoutes);
-
-
-app.use("/api/orders", orderRoutes);
-
-
-
-app.use("/api/payment", paymentRoutes);
-
-app.get("/", (req, res) => {
-  res.send("API running...");
-});
-
-const PORT = process.env.PORT || 5000;
-
-app.listen(PORT, () => {
-  console.log(`Server running on ${PORT}`);
-});
+module.exports = start;

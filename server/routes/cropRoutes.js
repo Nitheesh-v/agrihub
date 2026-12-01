@@ -5,17 +5,19 @@ const {
   createCrop,
   getCrops,
   getMyCrops,
+  updateCrop,
+  deleteCrop,
 } = require("../controllers/cropController");
 
-const { protect, authorizeRoles } = require("../middleware/authMiddleware");
-
-// 👨‍🌾 Add crop
-router.post("/", protect, authorizeRoles("farmer"), createCrop);
+const { protectRole } = require("../middleware/authMiddleware");
 
 // 🌍 Public marketplace
 router.get("/", getCrops);
 
-// 👨‍🌾 My crops
-router.get("/my", protect, authorizeRoles("farmer"), getMyCrops);
+// 👨‍🌾 Farmer listings (verified farmers only)
+router.get("/my", protectRole("farmer"), getMyCrops);
+router.post("/", protectRole("farmer"), createCrop);
+router.patch("/:id", protectRole("farmer"), updateCrop);
+router.delete("/:id", protectRole("farmer"), deleteCrop);
 
 module.exports = router;

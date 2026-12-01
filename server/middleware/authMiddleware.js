@@ -1,63 +1,68 @@
-const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const AppError = require("../utils/AppError");
+const { asyncHandler } = require("./errorMiddleware");
+const { verifyAccessToken } = require("../utils/tokens");
 
-// 🔐 AUTH + BLOCK UNVERIFIED (FINAL FIX)
-exports.protect = async (req, res, next) => {
-  try {
-    let token;
+/**
+ * Authenticate the request from the `Authorization: Bearer <token>` header and
+ * load the caller onto `req.user`.
+ *
+ * Deliberately does *not* enforce verification: endpoints that unverified users
+ * must reach (submitting a verification request, reading their own profile) are
+ * opted out per-route via `requireVerified`, rather than by string-matching the
+ * URL. The previous implementation skipped the verification gate whenever
+ * `req.originalUrl` contained "/api/auth/verify", which any caller could trigger
+ * by adding `?next=/api/auth/verify` to an unrelated request.
+ */
+const protect = asyncHandler(async (req, res, next) => {
+  const header = req.headers.authorization || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : null;
 
-    if (req.headers.authorization?.startsWith("Bearer")) {
-      token = req.headers.authorization.split(" ")[1];
-    }
+  if (!token) throw AppError.unauthorized("No token provided");
 
-    if (!token) {
-      return res.status(401).json({ message: "No token" });
-    }
+  const decoded = verifyAccessToken(token);
+  const user = await User.findById(decoded.id);
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+  if (!user) throw AppError.unauthorized("User no longer exists");
 
-    const user = await User.findById(decoded.id).select("-password");
+  req.user = user;
+  next();
+});
 
-    if (!user) {
-      return res.status(401).json({ message: "User not found" });
-    }
+/** Block callers whose account has not been approved by an admin. */
+const requireVerified = (req, res, next) => {
+  if (req.user.role === "admin") return next();
 
-    req.user = user;
-
-    // ✅ Allow admin ALWAYS
-    if (user.role === "admin") {
-      return next();
-    }
-
-    // ✅ Allow verify route
-    if (req.originalUrl.includes("/api/auth/verify")) {
-      return next();
-    }
-
-    // 🔥 Block unverified users
-    if (!user.isVerified) {
-      return res.status(403).json({
-        message: "Account not verified. Please verify first.",
-      });
-    }
-
-    next();
-  } catch (error) {
-    return res.status(401).json({ message: "Invalid token" });
+  if (!req.user.isVerified) {
+    return next(
+      AppError.forbidden(
+        "Account not verified. Submit your documents and wait for admin approval."
+      )
+    );
   }
+
+  next();
 };
 
-// 🔐 ROLE CHECK
-exports.authorizeRoles = (...roles) => {
-  return (req, res, next) => {
-    if (!req.user) {
-      return res.status(401).json({ message: "Not logged in" });
-    }
-
+/**
+ * Restrict a route to one or more roles.
+ *
+ * Includes the `!req.user` guard that the old `roleMiddleware` copy lacked, so
+ * this can never throw a TypeError if it is ever mounted without `protect`.
+ */
+const authorizeRoles =
+  (...roles) =>
+  (req, res, next) => {
+    if (!req.user) return next(AppError.unauthorized());
     if (!roles.includes(req.user.role)) {
-      return res.status(403).json({ message: "Access denied" });
+      return next(
+        AppError.forbidden(`This action requires role: ${roles.join(" or ")}`)
+      );
     }
-
     next();
   };
-};
+
+/** Shorthand for routes that need a verified, role-restricted caller. */
+const protectRole = (...roles) => [protect, requireVerified, authorizeRoles(...roles)];
+
+module.exports = { protect, requireVerified, authorizeRoles, protectRole };

@@ -1,13 +1,5 @@
 import API from "./api";
 
-// 👨‍💼 Get all users
-export const getUsers = (token) =>
-  API.get("/api/auth/users", {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-
-// 👨‍💼 Verify user
-export const verifyUser = (data, token) =>
-  API.put("/api/auth/verify-user", data, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export const getUsers = (params) => API.get("/admin/users", { params });
+export const verifyUser = (data) => API.put("/admin/users/verify", data);
+export const getAdminContracts = (params) => API.get("/admin/contracts", { params });

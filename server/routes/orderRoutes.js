@@ -1,17 +1,19 @@
 const express = require("express");
 const router = express.Router();
 
-const { protect } = require("../middleware/authMiddleware");
-
 const {
   createOrder,
   getOrders,
+  getOrder,
+  getReceivedOrders,
 } = require("../controllers/orderController");
 
-// ✅ CREATE ORDER
-router.post("/", protect, createOrder);
+const { protect, protectRole } = require("../middleware/authMiddleware");
 
-// ✅ GET USER ORDERS
-router.get("/my", protect, getOrders);
+// 🛒 Buyer
+router.post("/", protectRole("buyer", "company"), createOrder);
+router.get("/my", protectRole("buyer", "company"), getOrders);
+router.get("/received", protectRole("farmer"), getReceivedOrders);
+router.get("/:id", protect, getOrder);
 
 module.exports = router;

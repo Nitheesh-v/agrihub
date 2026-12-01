@@ -1,16 +1,5 @@
 import API from "./api";
 
-export const createPayment = (amount, token) =>
-  API.post(
-    "/api/payment/create",
-    { amount },
-    {
-      headers: { Authorization: `Bearer ${token}` },
-    }
-  );
-
-
-  export const verifyPayment = (data, token) =>
-  API.post("/api/payment/verify", data, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export const getPaymentConfig = () => API.get("/payment/config");
+export const createOrderPayment = (data) => API.post("/payment/create", data);
+export const verifyOrderPayment = (data) => API.post("/payment/verify", data);

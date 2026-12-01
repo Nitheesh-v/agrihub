@@ -4,24 +4,22 @@ const router = express.Router();
 const {
   register,
   login,
+  me,
   submitVerification,
-  verifyUser,
-  getAllUsers,
+  updateProfile,
 } = require("../controllers/authController");
 
-const { protect, authorizeRoles } = require("../middleware/authMiddleware");
+const { protect } = require("../middleware/authMiddleware");
 
 // Public
 router.post("/register", register);
 router.post("/login", login);
 
-// User verification
+// Authenticated — deliberately NOT gated on verification, because submitting
+// verification documents and reading your own profile is what an unverified
+// user needs to be able to do.
+router.get("/me", protect, me);
+router.patch("/me", protect, updateProfile);
 router.post("/verify", protect, submitVerification);
-
-// Admin verify user
-router.put("/verify-user", protect, authorizeRoles("admin"), verifyUser);
-
-// Admin get users
-router.get("/users", protect, authorizeRoles("admin"), getAllUsers);
 
 module.exports = router;

@@ -1,145 +1,168 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Sprout, IndianRupee, Package, MapPin } from "lucide-react";
 import { createCrop } from "@/services/cropService";
-import { useSelector } from "react-redux";
+import { useToast } from "@/hooks/useToast";
+import { Button, Card, CardBody, CardHeader, Input, Select, Alert } from "@/components/ui/primitives";
+import { formatMoney } from "@/lib/format";
 
-const S = `
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Playfair+Display:wght@600&display=swap');
-.ac-page{font-family:'DM Sans',sans-serif;min-height:100vh;background:linear-gradient(145deg,#f0fdf4 0%,#fafff7 50%,#ecfdf5 100%);display:flex;align-items:flex-start;justify-content:center;padding:2rem 1rem;}
-.ac-wrap{width:100%;max-width:520px;animation:acUp .5s cubic-bezier(.22,1,.36,1) both;}
-@keyframes acUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
-.ac-brand{display:flex;align-items:center;gap:10px;margin-bottom:1.75rem;}
-.ac-brand-icon{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#16a34a,#15803d);display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 4px 12px rgba(22,163,74,.25);}
-.ac-brand-name{font-family:'Playfair Display',serif;font-size:1rem;color:#166534;}
-.ac-header{margin-bottom:1.75rem;}
-.ac-title{font-family:'Playfair Display',serif;font-size:1.8rem;font-weight:600;color:#14532d;margin:0 0 6px;line-height:1.2;}
-.ac-desc{font-size:.875rem;color:#6b7280;margin:0;line-height:1.6;}
-.ac-success{display:flex;align-items:center;gap:10px;background:#dcfce7;border:1px solid #86efac;border-radius:12px;padding:.875rem 1rem;margin-bottom:1.25rem;font-size:.875rem;color:#166534;animation:acUp .4s ease both;}
-.ac-card{background:#fff;border:1px solid #e5e7eb;border-radius:20px;overflow:hidden;box-shadow:0 4px 32px rgba(22,163,74,.07);}
-.ac-card-top{height:4px;background:linear-gradient(90deg,#14532d,#16a34a,#4ade80,#bbf7d0);}
-.ac-card-inner{padding:1.75rem;}
-.ac-preview-bar{display:flex;gap:.625rem;margin-bottom:1.5rem;padding:.75rem;background:#f0fdf4;border-radius:12px;border:1px solid #dcfce7;}
-.ac-preview-item{flex:1;text-align:center;}
-.ac-preview-label{font-size:.62rem;color:#86efac;text-transform:uppercase;letter-spacing:.1em;margin-bottom:3px;}
-.ac-preview-val{font-size:.875rem;font-weight:600;color:#166534;min-height:1.2em;}
-.ac-fields{display:flex;flex-direction:column;gap:1rem;}
-.ac-field{}
-.ac-label{display:flex;align-items:center;justify-content:space-between;margin-bottom:.375rem;}
-.ac-label-text{font-size:.72rem;font-weight:500;color:#6b7280;text-transform:uppercase;letter-spacing:.08em;}
-.ac-input-wrap{position:relative;display:flex;align-items:center;}
-.ac-icon{position:absolute;left:12px;color:#9ca3af;pointer-events:none;width:16px;height:16px;flex-shrink:0;}
-.ac-input{height:44px;width:100%;border:1.5px solid #e5e7eb;border-radius:12px;padding:0 1rem 0 2.75rem;font-family:'DM Sans',sans-serif;font-size:.875rem;color:#111827;outline:none;transition:border-color .2s,box-shadow .2s;background:#fff;box-sizing:border-box;}
-.ac-input::placeholder{color:#d1d5db;}
-.ac-input:focus{border-color:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.12);}
-.ac-input.filled{border-color:#bbf7d0;background:#f0fdf4;}
-.ac-submit{width:100%;height:46px;border:none;border-radius:12px;background:linear-gradient(135deg,#14532d,#16a34a);color:#fff;font-family:'DM Sans',sans-serif;font-size:.9rem;font-weight:500;cursor:pointer;transition:all .2s cubic-bezier(.22,1,.36,1);display:flex;align-items:center;justify-content:center;gap:8px;margin-top:.25rem;box-shadow:0 4px 16px rgba(22,163,74,.3);}
-.ac-submit:hover:not(:disabled){background:linear-gradient(135deg,#166534,#15803d);box-shadow:0 6px 24px rgba(22,163,74,.4);transform:translateY(-1px);}
-.ac-submit:active{transform:scale(.98);}
-.ac-submit:disabled{opacity:.6;cursor:not-allowed;transform:none;}
-.ac-spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;}
-@keyframes spin{to{transform:rotate(360deg)}}
-.ac-tip{text-align:center;font-size:.75rem;color:#9ca3af;margin-top:1rem;line-height:1.6;}
-.ac-tip strong{color:#16a34a;}
-@media(max-width:480px){.ac-page{padding:1rem .75rem;align-items:flex-start;}.ac-preview-val{font-size:.78rem;}.ac-title{font-size:1.5rem;}}
-`;
+const UNITS = ["kg", "quintal", "tonne", "piece", "dozen"];
 
-const FIELDS = [
-  { key:"name", label:"Crop name", placeholder:"e.g. Tomatoes, Wheat, Rice", type:"text",
-    icon:<svg viewBox="0 0 24 24" style={{width:16,height:16,stroke:"currentColor",fill:"none",strokeWidth:1.8}}><path d="M12 2C9 7 4 9 4 14a8 8 0 0016 0c0-5-5-7-8-12z"/></svg> },
-  { key:"price", label:"Price per unit (₹)", placeholder:"e.g. 40", type:"number",
-    icon:<svg viewBox="0 0 24 24" style={{width:16,height:16,stroke:"currentColor",fill:"none",strokeWidth:1.8}}><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg> },
-  { key:"quantity", label:"Quantity available", placeholder:"e.g. 200 kg", type:"text",
-    icon:<svg viewBox="0 0 24 24" style={{width:16,height:16,stroke:"currentColor",fill:"none",strokeWidth:1.8}}><path d="M21 16V8a2 2 0 00-1-1.73L13 2.27a2 2 0 00-2 0L4 6.27A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg> },
-  { key:"location", label:"Location", placeholder:"e.g. Chennai, Tamil Nadu", type:"text",
-    icon:<svg viewBox="0 0 24 24" style={{width:16,height:16,stroke:"currentColor",fill:"none",strokeWidth:1.8}}><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg> },
-];
+const EMPTY = { name: "", price: "", quantity: "", unit: "kg", location: "", description: "" };
 
 export default function AddCrop() {
-  const { token } = useSelector((s) => s.auth);
-  const [form, setForm] = useState({ name:"", price:"", quantity:"", location:"" });
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const toast = useToast();
+  const [form, setForm] = useState(EMPTY);
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
+  const update = (key) => (event) => setForm({ ...form, [key]: event.target.value });
+
+  const preview = Number(form.price) * Number(form.quantity);
+
+  const validate = () => {
+    const next = {};
+    if (!form.name.trim()) next.name = "Give your produce a name";
+    if (!form.price || Number(form.price) <= 0) next.price = "Enter a price above zero";
+    if (!form.quantity || Number(form.quantity) <= 0) next.quantity = "Enter the available quantity";
+    if (!form.location.trim()) next.location = "Where can buyers collect this?";
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (!validate()) return;
+
+    setSaving(true);
     try {
-      await createCrop(form, token);
-      setForm({ name:"", price:"", quantity:"", location:"" });
-      setSuccess(true);
-      setTimeout(() => setSuccess(false), 3500);
-    } finally { setLoading(false); }
+      await createCrop({
+        name: form.name.trim(),
+        price: Number(form.price),
+        quantity: Number(form.quantity),
+        unit: form.unit,
+        location: form.location.trim(),
+        description: form.description.trim() || undefined,
+      });
+
+      toast.success(`${form.name} is now live on the marketplace`);
+      setForm(EMPTY);
+      setErrors({});
+    } catch (err) {
+      toast.error(err.friendlyMessage || "Could not publish this listing");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <div className="ac-page">
-      <style>{S}</style>
-      <div className="ac-wrap">
-        <div className="ac-brand">
-          <div className="ac-brand-icon">🌱</div>
-          <span className="ac-brand-name">AgriHub</span>
-        </div>
+    <div className="mx-auto max-w-xl space-y-6">
+      <div>
+        <h2 className="text-xl font-semibold text-stone-900">List produce for sale</h2>
+        <p className="mt-0.5 text-sm text-stone-500">
+          Buyers see this immediately in the marketplace. You can edit or withdraw it any time.
+        </p>
+      </div>
 
-        <div className="ac-header">
-          <h1 className="ac-title">List a new crop</h1>
-          <p className="ac-desc">Add your produce to the marketplace and connect with buyers across the country.</p>
-        </div>
+      <Card>
+        <CardHeader title="Produce details" subtitle="All fields marked required must be filled" />
+        <CardBody>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <Input
+              label="What are you selling?"
+              placeholder="e.g. Tomatoes, Basmati Rice"
+              value={form.name}
+              onChange={update("name")}
+              error={errors.name}
+            />
 
-        {success && (
-          <div className="ac-success">
-            <svg viewBox="0 0 24 24" style={{width:16,height:16,stroke:"#16a34a",fill:"none",strokeWidth:2.5,flexShrink:0}}><path d="M20 6L9 17l-5-5"/></svg>
-            Crop listed successfully! Buyers can now discover your produce.
-          </div>
-        )}
-
-        <div className="ac-card">
-          <div className="ac-card-top" />
-          <div className="ac-card-inner">
-            {/* Live preview bar */}
-            <div className="ac-preview-bar">
-              {[["Crop", form.name||"—"],["Price", form.price?`₹${form.price}`:"—"],["Qty", form.quantity||"—"],["Location", form.location||"—"]].map(([l,v])=>(
-                <div key={l} className="ac-preview-item">
-                  <div className="ac-preview-label">{l}</div>
-                  <div className="ac-preview-val">{v.length>10?v.slice(0,10)+"…":v}</div>
-                </div>
-              ))}
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <Input
+                  label="Price per unit (₹)"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="32"
+                  value={form.price}
+                  onChange={update("price")}
+                  error={errors.price}
+                />
+              </div>
+              <Select label="Unit" value={form.unit} onChange={update("unit")}>
+                {UNITS.map((unit) => (
+                  <option key={unit} value={unit}>
+                    {unit}
+                  </option>
+                ))}
+              </Select>
             </div>
 
-            <form onSubmit={handleSubmit}>
-              <div className="ac-fields">
-                {FIELDS.map(({ key, label, placeholder, type, icon }) => (
-                  <div key={key} className="ac-field">
-                    <div className="ac-label">
-                      <span className="ac-label-text">{label}</span>
-                    </div>
-                    <div className="ac-input-wrap">
-                      <span className="ac-icon">{icon}</span>
-                      <input
-                        type={type}
-                        placeholder={placeholder}
-                        value={form[key]}
-                        onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-                        required
-                        className={`ac-input ${form[key] ? "filled" : ""}`}
-                      />
-                    </div>
-                  </div>
-                ))}
+            <Input
+              label="Quantity available"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="500"
+              value={form.quantity}
+              onChange={update("quantity")}
+              error={errors.quantity}
+            />
+
+            <Input
+              label="Location"
+              placeholder="e.g. Coimbatore, Tamil Nadu"
+              value={form.location}
+              onChange={update("location")}
+              error={errors.location}
+            />
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium uppercase tracking-wide text-stone-500">
+                Description (optional)
+              </label>
+              <textarea
+                rows={3}
+                placeholder="Grade, variety, harvest date, packaging…"
+                value={form.description}
+                onChange={update("description")}
+                className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-100"
+              />
+            </div>
+
+            {preview > 0 && (
+              <div className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+                <span className="text-xs uppercase tracking-wide text-emerald-600">Total listing value</span>
+                <p className="text-lg font-semibold">{formatMoney(preview)}</p>
               </div>
+            )}
 
-              <button type="submit" disabled={loading} className="ac-submit" style={{ marginTop: "1.25rem" }}>
-                {loading ? (
-                  <><div className="ac-spinner"/> Listing your crop...</>
-                ) : (
-                  <><svg viewBox="0 0 24 24" style={{width:16,height:16,fill:"none",stroke:"#fff",strokeWidth:2}}><path d="M12 5v14M5 12l7 7 7-7"/></svg> Add to marketplace</>
-                )}
-              </button>
-            </form>
+            <div className="flex items-center gap-3 pt-1">
+              <Button type="submit" loading={saving}>
+                <Sprout className="h-4 w-4" />
+                Publish listing
+              </Button>
+              <Link to="/farmer/products">
+                <Button type="button" variant="ghost">
+                  Manage listings
+                </Button>
+              </Link>
+            </div>
+          </form>
+        </CardBody>
+      </Card>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[
+          { icon: IndianRupee, text: "Set your own price — no commission" },
+          { icon: Package, text: "Buyers see live stock levels" },
+          { icon: MapPin, text: "Local buyers find you by location" },
+        ].map(({ icon: Icon, text }) => (
+          <div key={text} className="flex items-start gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2.5">
+            <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+            <p className="text-xs text-stone-600">{text}</p>
           </div>
-        </div>
-
-        <p className="ac-tip">
-          🌾 Your crop will be <strong>instantly visible</strong> to all buyers on the marketplace after listing.
-        </p>
+        ))}
       </div>
     </div>
   );

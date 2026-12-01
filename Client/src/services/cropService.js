@@ -1,16 +1,7 @@
 import API from "./api";
 
-// 👨‍🌾 Add crop
-export const createCrop = (data, token) =>
-  API.post("/api/crops", data, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-
-// 🌍 Get all crops
-export const getCrops = () => API.get("/api/crops");
-
-// 👨‍🌾 My crops
-export const getMyCrops = (token) =>
-  API.get("/api/crops/my", {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export const getCrops = (params) => API.get("/crops", { params });
+export const getMyCrops = () => API.get("/crops/my");
+export const createCrop = (data) => API.post("/crops", data);
+export const updateCrop = (id, data) => API.patch(`/crops/${id}`, data);
+export const deleteCrop = (id) => API.delete(`/crops/${id}`);
