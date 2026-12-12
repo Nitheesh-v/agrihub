@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getFarmerContracts } from "@/services/contractService";
+import { downloadAgreement, getFarmerContracts, signAgreement } from "@/services/contractService";
 import { useSelector } from "react-redux";
 
 const S = `
@@ -52,6 +52,13 @@ const S = `
 .fmc-payment-val.remaining{color:#d97706;}
 .fmc-company-row{display:flex;align-items:center;gap:8px;padding:.625rem .875rem;background:#f9fafb;border-radius:10px;font-size:.8rem;color:#6b7280;border:1px solid #f3f4f6;}
 .fmc-company-label{font-weight:500;color:#374151;}
+.fmc-agreement{margin-top:1rem;padding:1rem;border:1px solid #bbf7d0;border-radius:12px;background:linear-gradient(135deg,#f0fdf4,#fff);}
+.fmc-agreement summary{cursor:pointer;color:#166534;font-weight:700;font-size:.85rem;}
+.fmc-agreement pre{white-space:pre-wrap;overflow:auto;max-height:240px;font-size:.78rem;line-height:1.6;color:#374151;}
+.fmc-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.75rem;}
+.fmc-actions button{border:1px solid #86efac;background:#fff;color:#166534;border-radius:9px;padding:.55rem .8rem;font-size:.78rem;font-weight:600;cursor:pointer;transition:transform .2s,background .2s;}
+.fmc-actions button:hover{background:#dcfce7;transform:translateY(-1px);}
+.fmc-actions button:disabled{opacity:.55;cursor:not-allowed;transform:none;}
 @media(max-width:480px){.fmc-summary{grid-template-columns:repeat(3,1fr);}.fmc-inner{flex-wrap:wrap;}.fmc-badge{margin-left:0;}.fmc-title{font-size:1.4rem;}}
 `;
 
@@ -61,12 +68,32 @@ const getCropEmoji = (name) => Object.entries(CROP_EMOJI).find(([k]) => (name||"
 export default function FarmerMyContracts() {
   const [contracts, setContracts] = useState([]);
   const [expanded, setExpanded] = useState({});
+  const [signing, setSigning] = useState(null);
   const { token, user } = useSelector((s) => s.auth);
 
   useEffect(() => { fetchContracts(); }, []);
   const fetchContracts = async () => {
     try { const { data } = await getFarmerContracts(token); setContracts(data); }
     catch (e) { console.error(e); }
+  };
+
+  const handleSign = async (id) => {
+    setSigning(id);
+    try { await signAgreement(id, token); await fetchContracts(); }
+    catch (err) { alert(err.response?.data?.message || "Unable to sign the agreement."); }
+    finally { setSigning(null); }
+  };
+
+  const handleDownload = async (id) => {
+    try {
+      const { data } = await downloadAgreement(id, token);
+      const url = URL.createObjectURL(data);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "agreement.pdf";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch { alert("Unable to download the agreement."); }
   };
 
   const myContracts = contracts.map((c) => ({
@@ -151,40 +178,9 @@ export default function FarmerMyContracts() {
                   <div className="fmc-expand">
                     <div className="fmc-expand-divider"/>
                     <div className="fmc-payments">
-                      <div className="fmc-payment-cell">
-                        <div className="fmc-payment-label">Total</div>
-                        <div className="fmc-payment-val total">₹{c.payment?.totalAmount ?? 0}</div>
-                      </div>
-                      <div className="fmc-payment-cell">
-                        <div className="fmc-payment-label">Advance</div>
-                        <div className="fmc-payment-val advance">₹{c.payment?.advancePaid ?? 0}</div>
-                      </div>
-                     <div className="fmc-payments">
-  <div className="fmc-payment-cell">
-    <div className="fmc-payment-label">Total Value</div>
-    <div className="fmc-payment-val total">
-      ₹{c.payment?.totalAmount ?? 0}
-    </div>
-  </div>
-
-  <div className="fmc-payment-cell">
-    <div className="fmc-payment-label">Funding Given</div>
-    <div className="fmc-payment-val advance">
-      ₹{c.payment?.advancePaid ?? 0}
-    </div>
-  </div>
-
-  <div className="fmc-payment-cell">
-    <div className="fmc-payment-label">Final Payable</div>
-    <div className="fmc-payment-val remaining">
-      ₹{
-        c.status === "completed"
-          ? c.payment?.finalPayable ?? 0
-          : (c.payment?.totalAmount ?? 0) - (c.payment?.advancePaid ?? 0)
-      }
-    </div>
-  </div>
-</div>
+                      <div className="fmc-payment-cell"><div className="fmc-payment-label">Total value</div><div className="fmc-payment-val total">₹{c.payment?.totalAmount ?? 0}</div></div>
+                      <div className="fmc-payment-cell"><div className="fmc-payment-label">Funded</div><div className="fmc-payment-val advance">₹{c.payment?.fundedAmount ?? 0}</div></div>
+                      <div className="fmc-payment-cell"><div className="fmc-payment-label">Final payable</div><div className="fmc-payment-val remaining">₹{c.payment?.finalPayable ?? 0}</div></div>
                     </div>
                     {c.company?.name && (
                       <div className="fmc-company-row">
@@ -193,12 +189,22 @@ export default function FarmerMyContracts() {
 
                       
                     )}
-                    {c.payment?.advancePaid > 0 && (
-  <div className="mt-2 text-xs text-gray-500">
-    ⚠ Advance will be deducted from final settlement
-  </div>
-)}
-
+                    {c.agreement?.text && (
+                      <div className="fmc-agreement">
+                        <details>
+                          <summary>Review agreement</summary>
+                          <pre>{c.agreement.text}</pre>
+                        </details>
+                        <div className="fmc-actions">
+                          {c.agreement.farmerSigned ? <span>✓ You have signed</span> : (
+                            <button type="button" disabled={signing === c._id || c.status !== "approved"} onClick={() => handleSign(c._id)}>
+                              {signing === c._id ? "Signing…" : "Sign agreement"}
+                            </button>
+                          )}
+                          <button type="button" onClick={() => handleDownload(c._id)}>Download PDF</button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

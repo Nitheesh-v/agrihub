@@ -1,69 +1,38 @@
 const express = require("express");
 const router = express.Router();
-
-const {
-  createContract,
-  getContracts,
-  applyContract,
-  getCompanyContracts,
-  approveFarmer,
-  getFarmerContracts,
-  signAgreement,
-  payAdvance,
-  payInstallment,
-  downloadAgreement,
-  verifyPayment,
-  createInstallmentOrder,
-  verifyInstallmentPayment,updateCompanyDetails,
-  createStagePaymentOrder,verifyStagePayment,completeContract,payStage,finalPayment,createFinalOrder,verifyFinalPayment,
-  markReadyForSale,
-} = require("../controllers/contractController");
-
+const controller = require("../controllers/contractController");
 const { protect, authorizeRoles } = require("../middleware/authMiddleware");
+const { contractAccess } = require("../middleware/contractAccess");
 
-// Company create contract
-router.post("/", protect, authorizeRoles("company"), createContract);
+router.use(protect);
 
-// Farmer view contracts
-router.get("/", protect, authorizeRoles("farmer"), getContracts);
+// Company contracts and public opportunities for verified farmers.
+router.post("/", authorizeRoles("company"), controller.createContract);
+router.get("/", authorizeRoles("farmer"), controller.getContracts);
+router.get("/company", authorizeRoles("company"), controller.getCompanyContracts);
+router.get("/farmer", authorizeRoles("farmer"), controller.getFarmerContracts);
+router.post("/apply/:id", authorizeRoles("farmer"), contractAccess("application", "params"), controller.applyContract);
+router.put("/company/details", authorizeRoles("company"), controller.updateCompanyDetails);
 
-// Apply
-router.post("/apply/:id", protect, authorizeRoles("farmer"), applyContract);
+// Only the owning company can approve applicants or initiate contract payments.
+const owner = [authorizeRoles("company"), contractAccess("owner")];
+router.put("/approve", owner, controller.approveFarmer);
+router.post("/complete", owner, controller.completeContract);
+router.post("/pay-advance", owner, controller.payAdvance);
+router.post("/verify-payment", owner, controller.verifyPayment);
+router.post("/pay-installment", owner, controller.payInstallment);
+router.post("/installment-order", owner, controller.createInstallmentOrder);
+router.post("/verify-installment", owner, controller.verifyInstallmentPayment);
+router.post("/stage/create", owner, controller.createStagePaymentOrder);
+router.post("/stage/verify", owner, controller.verifyStagePayment);
+router.post("/stage/pay", owner, controller.payStage);
+router.post("/final/pay", owner, controller.finalPayment);
+router.post("/final/create", owner, controller.createFinalOrder);
+router.post("/final/verify", owner, controller.verifyFinalPayment);
 
-// Company contracts
-router.get("/company", protect, authorizeRoles("company"), getCompanyContracts);
+// Agreement access is limited to its company and approved farmer.
+router.post("/sign", authorizeRoles("company", "farmer"), contractAccess("party"), controller.signAgreement);
+router.get("/agreement/:id", authorizeRoles("company", "farmer"), contractAccess("party", "params"), controller.downloadAgreement);
+router.post("/ready", authorizeRoles("farmer"), contractAccess("farmer"), controller.markReadyForSale);
 
-// Approve farmer
-router.put("/approve", protect, authorizeRoles("company"), approveFarmer);
-
-// Farmer contracts
-router.get("/farmer", protect, authorizeRoles("farmer"), getFarmerContracts);
-router.post("/complete", protect, authorizeRoles("company"), completeContract);
-// Payments
-router.post("/pay-advance", protect, authorizeRoles("company"), payAdvance);
-router.post("/verify-payment", protect, authorizeRoles("company"), verifyPayment);
-
-router.post("/pay-installment", protect, authorizeRoles("company"), payInstallment);
-router.post("/installment-order", protect, createInstallmentOrder);
-router.post("/verify-installment", protect, verifyInstallmentPayment);
-
-// Agreement
-router.post("/sign", protect, signAgreement);
-router.get("/agreement/:id", protect, downloadAgreement);
-
-
-router.post("/stage/create", protect, createStagePaymentOrder);
-router.post("/stage/verify", protect, verifyStagePayment);
-
-router.post("/stage/pay", protect, payStage);
-router.post("/final/pay", protect, finalPayment);
-
-
-router.post("/final/create", protect, createFinalOrder);
-router.post("/final/verify", protect, verifyFinalPayment);
-
-router.post("/ready", protect, markReadyForSale);
-
-
-router.put("/company/details", protect, updateCompanyDetails);
 module.exports = router;

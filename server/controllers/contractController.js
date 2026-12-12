@@ -1,4 +1,18 @@
 const Contract = require("../models/Contract");
+const User = require("../models/User");
+const mongoose = require("mongoose");
+const { sameId } = require("../middleware/contractAccess");
+
+// Farmers see their own application, not other applicants or private agreement details.
+const farmerView = (contract, userId) => {
+  const view = contract.toObject();
+  view.applicants = view.applicants.filter((applicant) => sameId(applicant.farmer, userId));
+  if (!view.applicants.some((applicant) => applicant.status === "approved")) {
+    delete view.agreement;
+    delete view.paymentHistory;
+  }
+  return view;
+};
 
 const generateAgreement = require("../utils/generateAgreement");
 
@@ -62,56 +76,33 @@ exports.createContract = async (req, res) => {
 // 👨‍🌾 Farmer views contracts
 exports.getContracts = async (req, res) => {
   try {
-    const contracts = await Contract.find({ status: "open" })
-      .populate("company", "name email companyDetails") // ✅ ADD THIS
-      .populate("applicants.farmer", "name"); // optional but useful
-
-    res.json(contracts);
-    console.log("Contracts found:", contracts.length);
+    // 1. The verified farmer requests open opportunities.
+    // 2. Retrieve open contracts and hide other farmers' applications.
+    const contracts = await Contract.find({ status: "open" }).populate("company", "name email companyDetails");
+    // 3. Return only the farmer's own application details.
+    return res.json(contracts.map((contract) => farmerView(contract, req.user._id)));
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return res.status(500).json({ message: "Unable to load contracts." });
   }
 };
 
-// 👨‍🌾 Farmer applies (FINAL CORRECT VERSION)
 exports.applyContract = async (req, res) => {
+  // 1. Contract ID and authenticated farmer were checked by middleware.
+  if (req.user.verification?.status !== "verified") {
+    return res.status(403).json({ message: "Please verify your account first." });
+  }
   try {
-    const contract = await Contract.findById(req.params.id);
-
-    if (!contract) {
-      return res.status(404).json({ message: "Contract not found" });
-    }
-
-    // ✅ check verification FIRST
-    if (req.user.verification?.status !== "verified") {
-      return res.status(403).json({
-        message: "Please verify your account first",
-      });
-    }
-
-    // ✅ already applied check
-    const alreadyApplied = contract.applicants.find(
-      (a) => a.farmer.toString() === req.user._id.toString()
+    // 2. Apply atomically only while the contract is open and not already applied to.
+    const updated = await Contract.findOneAndUpdate(
+      { _id: req.contract._id, status: "open", "applicants.farmer": { $ne: req.user._id } },
+      { $push: { applicants: { farmer: req.user._id, status: "pending" } } },
+      { new: true }
     );
-
-    if (alreadyApplied) {
-      return res.status(400).json({
-        message: "You already applied for this contract",
-      });
-    }
-
-    // ✅ push
-    contract.applicants.push({
-      farmer: req.user._id,
-      status: "pending",
-    });
-
-    await contract.save();
-
-    res.json({ message: "Applied successfully" });
+    // 3. Tell the farmer whether the application was accepted.
+    if (!updated) return res.status(409).json({ message: "Contract is closed or you have already applied." });
+    return res.json({ message: "Applied successfully." });
   } catch (error) {
-    console.error("Apply Error:", error);
-    res.status(500).json({ message: error.message });
+    return res.status(500).json({ message: "Unable to apply for the contract." });
   }
 };
 
@@ -119,7 +110,7 @@ exports.payStage = async (req, res) => {
   try {
     const { contractId, stageName } = req.body;
 
-    const contract = await Contract.findById(contractId);
+    const contract = req.contract;
 
     if (!contract) {
       return res.status(404).json({ message: "Contract not found" });
@@ -167,45 +158,6 @@ exports.payStage = async (req, res) => {
   }
 };
 
-// exports.finalPayment = async (req, res) => {
-//   try {
-//     const { contractId } = req.body;
-
-//     const contract = await Contract.findById(contractId);
-
-//     if (!contract) {
-//       return res.status(404).json({ message: "Contract not found" });
-//     }
-
-//     const amountToPay = contract.payment.finalPayable;
-
-//     if (amountToPay <= 0) {
-//       return res.status(400).json({
-//         message: "Nothing left to pay",
-//       });
-//     }
-
-//     // ✅ Mark contract completed
-//     contract.payment.remainingAmount = 0;
-//     contract.status = "completed";
-
-//     contract.paymentHistory.push({
-//       type: "final",
-//       amount: amountToPay,
-//       date: new Date(),
-//     });
-
-//     await contract.save();
-
-//     res.json({
-//       message: "Final payment completed",
-//       paid: amountToPay,
-//     });
-//   } catch (err) {
-//     res.status(500).json({ message: err.message });
-//   }
-// };
-
 // 🏢 Company view own contracts
 exports.getCompanyContracts = async (req, res) => {
   try {
@@ -223,162 +175,72 @@ exports.getCompanyContracts = async (req, res) => {
 // 🏢 Company approves farmer
 
 exports.approveFarmer = async (req, res) => {
+  // 1. The owner supplies the applicant to approve.
+  const { farmerId } = req.body || {};
+  if (typeof farmerId !== "string" || !mongoose.isValidObjectId(farmerId)) {
+    return res.status(400).json({ message: "A valid farmer ID is required." });
+  }
   try {
-    const { contractId, farmerId } = req.body;
-
-    const contract = await Contract.findById(contractId);
-
-    if (!contract) {
-      return res.status(404).json({ message: "Contract not found" });
-    }
-
-    const applicant = contract.applicants.find(
-      (a) => a.farmer.toString() === farmerId,
+    // 2. Approve one pending applicant atomically, only while the contract is open.
+    const farmer = await User.findById(farmerId);
+    if (!farmer || farmer.role !== "farmer") return res.status(404).json({ message: "Farmer not found." });
+    const farmerObjectId = new mongoose.Types.ObjectId(farmerId);
+    const agreementText = generateAgreement({ ...req.contract.toObject(), company: req.user }, farmer);
+    const contract = await Contract.findOneAndUpdate(
+      { _id: req.contract._id, company: req.user._id, status: "open", applicants: { $elemMatch: { farmer: farmerObjectId, status: "pending" } } },
+      { $set: { status: "approved", "applicants.$[chosen].status": "approved", "applicants.$[other].status": "rejected", agreement: { text: agreementText, isSigned: false, farmerSigned: false, companySigned: false } } },
+      { arrayFilters: [{ "chosen.farmer": farmerObjectId }, { "other.farmer": { $ne: farmerObjectId } }], new: true }
     );
-
-    if (!applicant) {
-      return res.status(404).json({ message: "Farmer not applied" });
-    }
-
-    // ✅ Approve selected farmer
-    applicant.status = "approved";
-
-    // ❌ Reject others
-    contract.applicants.forEach((a) => {
-      if (a.farmer.toString() !== farmerId) {
-        a.status = "rejected";
-      }
-    });
-
-    // ✅ Update contract
-    contract.status = "approved";
-
-    // 🔥 FIXED AGREEMENT
-    contract.agreement = {
-      text: generateAgreement(contract, applicant.farmer),
-      isSigned: false,
-      createdAt: new Date(),
-    };
-
-    await contract.save();
-
-    res.json({ message: "Farmer approved" });
+    // 3. Return the outcome without allowing an existing agreement to be replaced.
+    if (!contract) return res.status(409).json({ message: "Contract is closed or this application is not pending." });
+    return res.json({ message: "Farmer approved." });
   } catch (error) {
-    console.error("Approve Error:", error);
-    res.status(500).json({ message: error.message });
+    return res.status(500).json({ message: "Unable to approve the farmer." });
   }
 };
 
-// 👨‍🌾 Farmer → My contracts
-// exports.getContracts = async (req, res) => {
-//   try {
-//     const contracts = await Contract.find()
-//       .populate("company", "name")
-//       .populate("applicants.farmer", "name");
-
-//     res.json(contracts);
-//   } catch (error) {
-//     res.status(500).json({ message: error.message });
-//   }
-// };
-
 exports.getFarmerContracts = async (req, res) => {
   try {
-    const contracts = await Contract.find({
-      "applicants.farmer": req.user._id,
-    })
-      .populate("company", "name email companyDetails") // ✅ UPDATED
-      .populate("applicants.farmer", "name");
-
-    res.json(contracts);
+    // 1. The authenticated farmer requests their applications.
+    // 2. Find matching contracts and remove other applicants' information.
+    const contracts = await Contract.find({ "applicants.farmer": req.user._id })
+      .populate("company", "name email companyDetails");
+    // 3. Return the farmer's applications to the frontend.
+    return res.json(contracts.map((contract) => farmerView(contract, req.user._id)));
   } catch (error) {
-    console.error("Farmer Contracts Error:", error);
-    res.status(500).json({ message: error.message });
+    return res.status(500).json({ message: "Unable to load your contracts." });
   }
 };
 
 exports.signAgreement = async (req, res) => {
+  // 1. The contract and signing party were checked by middleware.
   try {
-    const { contractId } = req.body;
-
-    const contract = await Contract.findById(contractId)
-      .populate("company", "name email")
-      .populate("applicants.farmer", "name");
-
-    if (!contract) {
-      return res.status(404).json({ message: "Contract not found" });
-    }
-
-    const userId = req.user._id.toString();
-
-    // ✅ Check if company
-    if (contract.company._id.toString() === userId) {
-      contract.agreement.companySigned = true;
-    }
-
-    // ✅ Check if farmer
-    const approvedFarmer = contract.applicants.find(
-      (a) =>
-        a.farmer &&
-        a.farmer._id.toString() === userId &&
-        a.status === "approved",
+    // 2. Record each signature atomically; only an approved agreement may be signed.
+    const isCompany = req.user.role === "company";
+    const party = isCompany ? { company: req.user._id } : { applicants: { $elemMatch: { farmer: req.user._id, status: "approved" } } };
+    const signatureField = isCompany ? "agreement.companySigned" : "agreement.farmerSigned";
+    const contract = await Contract.findOneAndUpdate(
+      { _id: req.contract._id, status: { $in: ["approved", "active"] }, "agreement.text": { $exists: true, $ne: "" }, ...party },
+      { $set: { [signatureField]: true } },
+      { new: true }
     );
-
-    if (approvedFarmer) {
-      contract.agreement.farmerSigned = true;
-    }
-
-    // ✅ Final Agreement Status
-    if (contract.agreement.farmerSigned && contract.agreement.companySigned) {
-      contract.agreement.isSigned = true;
-      contract.status = "active";
-    }
-
-    await contract.save();
-
-    res.json({ message: "Agreement signed successfully" });
+    if (!contract) return res.status(409).json({ message: "This agreement is not available for signing." });
+    await Contract.updateOne(
+      { _id: req.contract._id, status: "approved", "agreement.companySigned": true, "agreement.farmerSigned": true },
+      { $set: { "agreement.isSigned": true, "agreement.signedAt": new Date(), status: "active" } }
+    );
+    // 3. Confirm the signature to the frontend.
+    return res.json({ message: "Agreement signed successfully." });
   } catch (error) {
-    console.error("Sign Error:", error);
-    res.status(500).json({ message: error.message });
+    return res.status(500).json({ message: "Unable to sign the agreement." });
   }
 };
-
-// exports.payAdvance = async (req, res) => {
-//   try {
-//     const { contractId, amount } = req.body;
-
-//     const contract = await Contract.findById(contractId);
-
-//     if (!contract) {
-//       return res.status(404).json({ message: "Contract not found" });
-//     }
-
-//     // ✅ Update payment
-//    contract.payment.advancePaid += Number(amount);
-// contract.payment.remainingAmount -= Number(amount);
-
-// contract.paymentHistory.push({
-//   amount: Number(amount),
-//   type: "advance",
-// });
-//     if (contract.payment.advancePaid > 0) {
-//       contract.payment.isAdvancePaid = true;
-//     }
-
-//     await contract.save();
-
-//     res.json({ message: "Advance paid successfully", contract });
-//   } catch (error) {
-//     console.error("Advance Payment Error:", error);
-//     res.status(500).json({ message: error.message });
-//   }
-// };
 
 exports.payInstallment = async (req, res) => {
   try {
     const { contractId, amount } = req.body;
 
-    const contract = await Contract.findById(contractId);
+    const contract = req.contract;
 
     if (!contract) {
       return res.status(404).json({ message: "Contract not found" });
@@ -418,9 +280,10 @@ exports.payInstallment = async (req, res) => {
 
 exports.downloadAgreement = async (req, res) => {
   try {
-    const contract = await Contract.findById(req.params.id)
-      .populate("company", "name email")
-      .populate("applicants.farmer", "name email");
+    const contract = await req.contract.populate([
+      { path: "company", select: "name email" },
+      { path: "applicants.farmer", select: "name email" },
+    ]);
 
     if (!contract) {
       return res.status(404).json({ message: "Contract not found" });
@@ -466,7 +329,7 @@ exports.downloadAgreement = async (req, res) => {
     doc.text(`Advance Paid: Rs. ${contract.payment?.advancePaid || 0}`);
 
     doc.moveDown();
-    doc.text(`Status: Signed Agreement`);
+    doc.text(`Status: ${contract.agreement?.isSigned ? "Signed Agreement" : "Pending Signatures"}`);
     doc.text(`Date: ${new Date().toLocaleDateString()}`);
 
     doc.moveDown();
@@ -494,7 +357,7 @@ exports.downloadAgreement = async (req, res) => {
     doc.text("Signatures:");
 
     // 👨‍🌾 Farmer Name
-    const farmerName = contract.applicants?.[0]?.farmer?.name || "N/A";
+    const farmerName = approvedFarmers[0]?.farmer?.name || "N/A";
 
     // 🏢 Company Name
     const companyName = contract.company?.name || "N/A";
@@ -566,7 +429,7 @@ exports.verifyPayment = async (req, res) => {
       .update(body)
       .digest("hex");
 
-    const contract = await Contract.findById(contractId);
+    const contract = req.contract;
     if (contract.payment.remainingAmount <= 0) {
       return res.status(400).json({ message: "Already fully paid" });
     }
@@ -637,7 +500,7 @@ exports.completeContract = async (req, res) => {
   try {
     const { contractId } = req.body;
 
-    const contract = await Contract.findById(contractId);
+    const contract = req.contract;
 
     if (!contract) {
       return res.status(404).json({ message: "Contract not found" });
@@ -692,7 +555,7 @@ exports.verifyInstallmentPayment = async (req, res) => {
       return res.status(400).json({ message: "Invalid signature" });
     }
 
-    const contract = await Contract.findById(contractId);
+    const contract = req.contract;
 
     if (!contract) {
       return res.status(404).json({ message: "Contract not found" });
@@ -743,7 +606,7 @@ exports.createStagePaymentOrder = async (req, res) => {
       });
     }
 
-    const contract = await Contract.findById(contractId);
+    const contract = req.contract;
 
     if (!contract) {
       return res.status(404).json({ message: "Contract not found" });
@@ -794,7 +657,7 @@ exports.verifyStagePayment = async (req, res) => {
       return res.status(400).json({ message: "Missing data" });
     }
 
-    const contract = await Contract.findById(contractId);
+    const contract = req.contract;
     if (!contract) return res.status(404).json({ message: "Not found" });
 
     // 🔐 verify signature
@@ -888,7 +751,7 @@ exports.finalPayment = async (req, res) => {
   try {
     const { contractId } = req.body;
 
-    const contract = await Contract.findById(contractId);
+    const contract = req.contract;
 
     if (!contract) {
       return res.status(404).json({ message: "Contract not found" });
@@ -940,7 +803,7 @@ exports.createFinalOrder = async (req, res) => {
   try {
     const { contractId } = req.body;
 
-    const contract = await Contract.findById(contractId);
+    const contract = req.contract;
 
     if (!contract) {
       return res.status(404).json({ message: "Contract not found" });
@@ -998,7 +861,7 @@ exports.verifyFinalPayment = async (req, res) => {
       razorpay_signature,
     } = req.body;
 
-    const contract = await Contract.findById(contractId);
+    const contract = req.contract;
 
     const crypto = require("crypto");
 
@@ -1040,26 +903,19 @@ contract.payment.fundedAmount = contract.payment.totalAmount; // optional (full 
 
 exports.markReadyForSale = async (req, res) => {
   try {
-    const { contractId } = req.body;
-
-    const contract = await Contract.findById(contractId);
-
-    if (!contract) {
-      return res.status(404).json({ message: "Contract not found" });
+    // 1. Use the contract checked for the approved farmer.
+    const contract = req.contract;
+    // 2. Require both signatures before updating the contract.
+    if (contract.status !== "active" || !contract.agreement?.isSigned) {
+      return res.status(409).json({ message: "The agreement must be signed before marking the crop ready." });
     }
-
-    // ✅ Only farmer should do this (optional check)
-    // if (contract.farmer.toString() !== req.user._id.toString()) {
-    //   return res.status(403).json({ message: "Not allowed" });
-    // }
 
     contract.readyForSale = true;
 
     await contract.save();
 
-    res.json({
-      message: "Farming marked as completed ✅",
-    });
+    // 3. Confirm the update to the farmer.
+    res.json({ message: "Farming marked as ready for sale." });
 
   } catch (err) {
     res.status(500).json({ message: err.message });

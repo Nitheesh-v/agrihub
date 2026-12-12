@@ -247,7 +247,7 @@ export default function CompanyContracts() {
 
   const handleApprove = async (contractId, farmerId) => {
     try { await approveFarmer(contractId, farmerId, token); fetchContracts(); }
-    catch (err) { console.error(err); }
+    catch (err) { alert(err.response?.data?.message || "Unable to approve the farmer."); }
   };
 
   const handlePayAdvance = async (contract) => {
@@ -308,7 +308,7 @@ export default function CompanyContracts() {
 
   const handleSign = async id => {
     try { await signAgreement(id, token); fetchContracts(); }
-    catch { alert("Error signing"); }
+    catch (err) { alert(err.response?.data?.message || "Unable to sign the agreement."); }
   };
 
   const handleDownload = async id => {
@@ -317,7 +317,8 @@ export default function CompanyContracts() {
       const url = window.URL.createObjectURL(new Blob([res.data]));
       const a = document.createElement("a");
       a.href = url; a.setAttribute("download", "agreement.pdf");
-      document.body.appendChild(a); a.click();
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => window.URL.revokeObjectURL(url), 1000);
     } catch { alert("Download failed"); }
   };
 
@@ -407,15 +408,22 @@ export default function CompanyContracts() {
 
                 {/* ── Action Buttons ── */}
                 <div className="cc-actions">
-                  {!c.agreement?.companySigned && (
+                  {c.status === "approved" && c.agreement?.text && !c.agreement?.companySigned && (
                     <button className="cc-action-btn sign" onClick={() => handleSign(c._id)}>
                       ✍️ Sign agreement
                     </button>
                   )}
-                  <button className="cc-action-btn download" onClick={() => handleDownload(c._id)}>
+                  {c.agreement?.text && <button className="cc-action-btn download" onClick={() => handleDownload(c._id)}>
                     📥 Download PDF
-                  </button>
+                  </button>}
                 </div>
+
+                {c.agreement?.text && (
+                  <details style={{ margin: "0 1.25rem 1rem", fontSize: ".8rem", color: "#475569" }}>
+                    <summary style={{ cursor: "pointer", fontWeight: 600 }}>Review agreement</summary>
+                    <pre style={{ whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>{c.agreement.text}</pre>
+                  </details>
+                )}
 
                 {/* ── Expanded Section ── */}
                 {isExpanded && (
@@ -495,9 +503,9 @@ export default function CompanyContracts() {
                               <div className="cc-applicant-email">{a.farmer?.email}</div>
                             </div>
                           </div>
-                          <button className="cc-approve-btn" disabled={a.status === "approved"}
+                          <button className="cc-approve-btn" disabled={c.status !== "open" || a.status !== "pending"}
                             onClick={() => handleApprove(c._id, a.farmer._id)}>
-                            {a.status === "approved" ? "Approved ✓" : "Approve"}
+                            {a.status === "pending" && c.status === "open" ? "Approve" : a.status === "approved" ? "Approved ✓" : "Not selected"}
                           </button>
                         </div>
                       ))

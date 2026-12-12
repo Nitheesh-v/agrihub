@@ -66,7 +66,7 @@ export const payInstallment = (data, token) => {
 
 
 export const downloadAgreement = (id, token) =>
-  API.get(`http://localhost:5000/api/contracts/agreement/${id}`, {
+  API.get(`/api/contracts/agreement/${id}`, {
     responseType: "blob",
     headers: {
       Authorization: `Bearer ${token}`,

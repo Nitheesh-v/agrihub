@@ -113,7 +113,7 @@ const handleReady = async (contractId) => {
     fetchContracts();
 
   } catch (err) {
-    alert("Failed ❌");
+    alert(err.response?.data?.message || "Unable to mark ready for sale.");
   }
 };
   return (
@@ -197,6 +197,8 @@ const handleReady = async (contractId) => {
   <button
     className="fd-btn-primary"
     style={{ marginTop: "10px" }}
+    disabled={c.status !== "active" || !c.agreement?.isSigned}
+    title={c.agreement?.isSigned ? "" : "Both parties must sign the agreement first"}
     onClick={() => handleReady(c._id)}
   >
     ✅ Mark Ready for Sale
