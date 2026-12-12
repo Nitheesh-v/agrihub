@@ -17,7 +17,7 @@ const farmerView = (contract, userId) => {
 
 const generateAgreement = require("../utils/generateAgreement");
 
-const PDFDocument = require("pdfkit");
+const { createAgreementPdf } = require("../services/agreementPdf");
 
 // 🏢 Company creates contract
 exports.createContract = async (req, res) => {
@@ -183,116 +183,27 @@ exports.signAgreement = async (req, res) => {
 };
 
 exports.downloadAgreement = async (req, res) => {
+  // 1. The contract ID and authorized party were checked by middleware.
   try {
+    // 2. Populate the parties and build a PDF from the saved agreement data.
     const contract = await req.contract.populate([
       { path: "company", select: "name email" },
       { path: "applicants.farmer", select: "name email" },
     ]);
-
-    if (!contract) {
-      return res.status(404).json({ message: "Contract not found" });
-    }
-
-    // ✅ Get approved farmers
-    const approvedFarmers = contract.applicants.filter(
-      (a) => a.status === "approved",
-    );
-
-    const doc = new PDFDocument();
-
+    const doc = createAgreementPdf(contract);
+    // 3. Return the PDF to the frontend without changing the agreement or signatures.
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", "attachment; filename=agreement.pdf");
-
+    doc.on("error", (error) => {
+      console.error("Agreement PDF stream error:", error);
+      if (!res.headersSent) res.status(500).json({ message: "Unable to generate the agreement." });
+      else res.destroy(error);
+    });
     doc.pipe(res);
-
-    // ===== PDF CONTENT =====
-    doc.fontSize(18).text("Contract Agreement", { align: "center" });
-    doc.moveDown();
-    doc.fontSize(10).text("Payment figures are unverified and are not proof of payment.");
-    doc.moveDown();
-
-    doc.fontSize(12).text(`Crop: ${contract.cropName}`);
-    doc.text(`Quantity: ${contract.quantity}`);
-    doc.text(`Price: Rs. ${contract.price}`);
-    doc.text(`Location: ${contract.location}`);
-    doc.moveDown();
-
-    doc.text(`Company: ${contract.company?.name}`);
-    doc.text(`Email: ${contract.company?.email}`);
-    doc.moveDown();
-
-    doc.text("Approved Farmers:");
-    if (approvedFarmers.length === 0) {
-      doc.text("No farmers approved yet");
-    } else {
-      approvedFarmers.forEach((a, index) => {
-        doc.text(`${index + 1}. ${a.farmer?.name}`);
-      });
-    }
-
-    doc.moveDown();
-
-    doc.text(`Advance Paid: Rs. ${contract.payment?.advancePaid || 0}`);
-
-    doc.moveDown();
-    doc.text(`Status: ${contract.agreement?.isSigned ? "Signed Agreement" : "Pending Signatures"}`);
-    doc.text(`Date: ${new Date().toLocaleDateString()}`);
-
-    doc.moveDown();
-    doc.moveDown();
-    doc.text("Crop Insurance:");
-
-    if (contract.insurance?.provider) {
-      console.log(contract.insurance?.provider);
-      doc.text(`Provider: ${contract.insurance.provider}`);
-      doc.text(`Coverage: Rs. ${contract.insurance.coverageAmount}`);
-      doc.text(`Status: ${contract.insurance.status}`);
-    } else {
-      doc.text("No Insurance");
-    }
-
-    doc.text("Risk Sharing:");
-
-    if (contract.riskSharing?.enabled) {
-      doc.text(`Farmer: ${contract.riskSharing.farmerPercentage}%`);
-      doc.text(`Company: ${contract.riskSharing.companyPercentage}%`);
-    } else {
-      doc.text("Not Enabled");
-    }
-    doc.moveDown();
-    doc.text("Signatures:");
-
-    // 👨‍🌾 Farmer Name
-    const farmerName = approvedFarmers[0]?.farmer?.name || "N/A";
-
-    // 🏢 Company Name
-    const companyName = contract.company?.name || "N/A";
-
-    doc.text(
-      `Farmer Signed: ${contract.agreement?.farmerSigned ? "Yes" : "No"}`,
-    );
-    doc.text(
-      `Company Signed: ${contract.agreement?.companySigned ? "Yes" : "No"}`,
-    );
-
-    doc.moveDown();
-
-    // ✅ Replace dashed lines with names
-    doc.text(`Farmer: ${farmerName}`);
-    doc.text(`Company: ${companyName}`);
-
-    doc.moveDown();
-    doc.text(
-      `Final Agreement: ${
-        contract.agreement?.isSigned ? "Completed" : "Pending"
-      }`,
-    );
-    doc.text(`Farmer Signature: ${farmerName}`);
-    doc.text(`Company Signature: ${companyName}`);
-    doc.end();
   } catch (error) {
-    console.error("PDF ERROR:", error);
-    res.status(500).json({ message: error.message });
+    console.error("Agreement PDF error:", error);
+    if (!res.headersSent) res.status(500).json({ message: "Unable to generate the agreement." });
+    else res.destroy(error);
   }
 };
 
