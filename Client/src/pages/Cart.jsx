@@ -41,13 +41,13 @@ export default function Cart() {
 
   if (items.length === 0) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
+      <div className="cart-page min-h-screen bg-gray-50 flex items-center justify-center p-6">
         <div className="text-center max-w-sm">
           <div
             className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4"
-            style={{ background: "#EAF3DE" }}
+            style={{ background: "#E8DCC4" }}
           >
-            <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="#3B6D11" strokeWidth="1.5">
+            <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="#1F3D2B" strokeWidth="1.5">
               <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0" />
             </svg>
           </div>
@@ -56,9 +56,9 @@ export default function Cart() {
           <Link to="/buyer/orders">
             <button
               className="w-full h-10 rounded-lg text-sm font-medium transition-all"
-              style={{ background: "#27500A", color: "#EAF3DE" }}
-              onMouseEnter={(e) => (e.target.style.background = "#1a3d06")}
-              onMouseLeave={(e) => (e.target.style.background = "#27500A")}
+              style={{ background: "#1F3D2B", color: "#E8DCC4" }}
+              onMouseEnter={(e) => (e.target.style.background = "#31583c")}
+              onMouseLeave={(e) => (e.target.style.background = "#1F3D2B")}
             >
               View my orders
             </button>
@@ -69,7 +69,7 @@ export default function Cart() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="cart-page min-h-screen bg-gray-50 p-6">
       <div className="max-w-2xl mx-auto">
 
         {/* Header */}
@@ -163,7 +163,7 @@ export default function Cart() {
             onClick={handleOrder}
             disabled={submitting}
             className="mt-4 w-full h-11 rounded-lg text-sm font-medium transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-wait"
-            style={{ background: "#27500A", color: "#EAF3DE" }}
+            style={{ background: "#1F3D2B", color: "#E8DCC4" }}
           >
             {submitting ? "Saving request…" : "Save unpaid request"}
           </button>

@@ -10,7 +10,7 @@ const S = `
 /* ── Page wrapper ── */
 .crc-page {
   min-height: 100vh;
-  background: linear-gradient(145deg, #f8faff 0%, #eff6ff 50%, #f0fdf4 100%);
+  background: linear-gradient(145deg, #faf9f5 0%, var(--ag-purple-wash) 50%, #f2f4ec 100%);
   padding: 2rem 1rem;
   display: flex; justify-content: center;
 }
@@ -24,13 +24,13 @@ const S = `
 .crc-page-header { margin-bottom: 1.75rem; }
 .crc-eyebrow {
   display: inline-flex; align-items: center; gap: 6px;
-  font-size: .7rem; font-weight: 600; color: #2563eb;
+  font-size: .7rem; font-weight: 600; color: var(--ag-purple-deep);
   text-transform: uppercase; letter-spacing: .12em; margin-bottom: .375rem;
 }
-.crc-eyebrow::before { content:''; width:16px; height:1.5px; background:#2563eb; border-radius:2px; }
+.crc-eyebrow::before { content:''; width:16px; height:1.5px; background:var(--ag-purple-deep); border-radius:2px; }
 .crc-page-title {
   font-family: 'DM Serif Display', serif;
-  font-size: 1.75rem; color: #1e3a8a; margin: 0 0 4px;
+  font-size: 1.75rem; color: var(--ag-forest); margin: 0 0 4px;
 }
 .crc-page-sub { font-size: .85rem; color: #6b7280; }
 
@@ -45,41 +45,41 @@ const S = `
 
 /* ── Section cards ── */
 .crc-section {
-  background: #fff; border: 1px solid #e0eaff;
+  background: #fff; border: 1px solid #e8e2ef;
   border-radius: 16px; overflow: hidden;
-  box-shadow: 0 2px 12px rgba(37,99,235,.06);
+  box-shadow: 0 2px 12px rgba(139,92,246,.06);
   margin-bottom: 1rem;
   animation: crcUp .5s cubic-bezier(.22,1,.36,1) both;
   transition: box-shadow .2s;
 }
-.crc-section:hover { box-shadow: 0 6px 24px rgba(37,99,235,.1); }
+.crc-section:hover { box-shadow: 0 6px 24px rgba(139,92,246,.1); }
 
 .crc-section-strip { height: 3px; }
-.crc-section-strip.blue    { background: linear-gradient(90deg,#1e3a8a,#3b82f6,#93c5fd); }
-.crc-section-strip.green   { background: linear-gradient(90deg,#14532d,#16a34a,#4ade80); }
-.crc-section-strip.amber   { background: linear-gradient(90deg,#92400e,#d97706,#fbbf24); }
+.crc-section-strip.blue    { background: linear-gradient(90deg,var(--ag-forest),var(--ag-purple),#d3c4f4); }
+.crc-section-strip.green   { background: linear-gradient(90deg,var(--ag-forest),#6e9173); }
+.crc-section-strip.amber   { background: linear-gradient(90deg,#a79577,var(--ag-sand)); }
 .crc-section-strip.purple  { background: linear-gradient(90deg,#4c1d95,#7c3aed,#a78bfa); }
-.crc-section-strip.teal    { background: linear-gradient(90deg,#134e4a,#0d9488,#5eead4); }
+.crc-section-strip.teal    { background: linear-gradient(90deg,var(--ag-forest),var(--ag-purple)); }
 
 .crc-section-header {
   display: flex; align-items: center; gap: 10px;
   padding: 1rem 1.25rem; border-bottom: 1px solid #f1f5f9;
-  background: #fafcff;
+  background: #fbfaf7;
 }
 .crc-section-icon {
   width: 36px; height: 36px; border-radius: 10px;
   display: flex; align-items: center; justify-content: center;
   font-size: 1.1rem; flex-shrink: 0;
 }
-.crc-section-icon.blue   { background: #eff6ff; }
-.crc-section-icon.green  { background: #f0fdf4; }
-.crc-section-icon.amber  { background: #fffbeb; }
+.crc-section-icon.blue   { background: var(--ag-purple-wash); }
+.crc-section-icon.green  { background: #f2f4ec; }
+.crc-section-icon.amber  { background: var(--ag-sand); }
 .crc-section-icon.purple { background: #f5f3ff; }
-.crc-section-icon.teal   { background: #f0fdfa; }
+.crc-section-icon.teal   { background: var(--ag-purple-wash); }
 
 .crc-section-title {
   font-family: 'DM Serif Display', serif;
-  font-size: 1rem; color: #1e293b; margin: 0;
+  font-size: 1rem; color: var(--ag-forest); margin: 0;
   flex: 1;
 }
 .crc-section-body { padding: 1.25rem; display: flex; flex-direction: column; gap: .875rem; }
@@ -104,29 +104,29 @@ const S = `
   height: 44px; width: 100%;
   border: 1.5px solid #e2e8f0; border-radius: 11px;
   padding: 0 1rem; font-family: 'DM Sans', sans-serif;
-  font-size: .875rem; color: #1e293b;
+  font-size: .875rem; color: var(--ag-forest);
   outline: none; transition: border-color .2s, box-shadow .2s, background .2s;
   background: #fff; box-sizing: border-box;
 }
 .crc-input.has-prefix { padding-left: 2rem; }
 .crc-input::placeholder { color: #cbd5e1; }
 .crc-input:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59,130,246,.12);
-  background: #fafcff;
+  border-color: var(--ag-purple);
+  box-shadow: 0 0 0 3px rgba(139,92,246,.12);
+  background: #fbfaf7;
 }
-.crc-input.filled { border-color: #bfdbfe; background: #f8faff; }
+.crc-input.filled { border-color: #dacbef; background: #faf9f5; }
 
 /* ── Stage funding cards ── */
 .crc-stage-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: .75rem; }
 .crc-stage-card {
   border: 1.5px solid #e2e8f0; border-radius: 12px;
-  padding: .875rem; background: #fafcff;
+  padding: .875rem; background: #fbfaf7;
   transition: border-color .2s, box-shadow .2s;
 }
 .crc-stage-card:focus-within {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59,130,246,.1);
+  border-color: var(--ag-purple);
+  box-shadow: 0 0 0 3px rgba(139,92,246,.1);
   background: #fff;
 }
 .crc-stage-label {
@@ -137,7 +137,7 @@ const S = `
 .crc-stage-input {
   width: 100%; border: none; outline: none; background: transparent;
   font-family: 'DM Sans', sans-serif; font-size: 1rem; font-weight: 700;
-  color: #1e3a8a; padding: 0; box-sizing: border-box;
+  color: var(--ag-forest); padding: 0; box-sizing: border-box;
 }
 .crc-stage-input::placeholder { color: #cbd5e1; font-weight: 400; font-size: .875rem; }
 .crc-stage-sub { font-size: .68rem; color: #94a3b8; margin-top: 3px; }
@@ -145,12 +145,12 @@ const S = `
 /* Total preview bar */
 .crc-total-bar {
   display: flex; align-items: center; justify-content: space-between;
-  background: linear-gradient(135deg, #eff6ff, #dbeafe);
-  border: 1px solid #bfdbfe; border-radius: 10px;
+  background: linear-gradient(135deg, var(--ag-purple-wash), #e8def9);
+  border: 1px solid #dacbef; border-radius: 10px;
   padding: .75rem 1rem; margin-top: .25rem;
 }
-.crc-total-label { font-size: .78rem; font-weight: 500; color: #1e40af; }
-.crc-total-val   { font-size: 1rem; font-weight: 700; color: #1e3a8a; }
+.crc-total-label { font-size: .78rem; font-weight: 500; color: var(--ag-forest); }
+.crc-total-val   { font-size: 1rem; font-weight: 700; color: var(--ag-forest); }
 
 /* ── Risk sharing toggle ── */
 .crc-toggle-row { display: flex; align-items: center; justify-content: space-between; }
@@ -165,7 +165,7 @@ const S = `
   width: 44px; height: 24px; border-radius: 12px;
   background: #e2e8f0; transition: background .25s;
 }
-.crc-toggle-track.on { background: #2563eb; }
+.crc-toggle-track.on { background: var(--ag-purple-deep); }
 .crc-toggle-thumb {
   position: absolute; top: 3px; left: 3px;
   width: 18px; height: 18px; border-radius: 50%;
@@ -177,17 +177,17 @@ const S = `
 /* ── Submit button ── */
 .crc-submit {
   width: 100%; height: 48px; border: none; border-radius: 13px;
-  background: linear-gradient(135deg, #1e3a8a, #2563eb);
+  background: linear-gradient(135deg, var(--ag-forest), var(--ag-purple-deep));
   color: #fff; font-family: 'DM Sans', sans-serif;
   font-size: .9rem; font-weight: 600; cursor: pointer;
   transition: all .2s cubic-bezier(.22,1,.36,1);
   display: flex; align-items: center; justify-content: center; gap: 8px;
-  box-shadow: 0 4px 16px rgba(37,99,235,.35);
+  box-shadow: 0 4px 16px rgba(139,92,246,.35);
   margin-top: .25rem;
 }
 .crc-submit:hover:not(:disabled) {
-  background: linear-gradient(135deg, #1e40af, #1d4ed8);
-  box-shadow: 0 6px 24px rgba(37,99,235,.45);
+  background: linear-gradient(135deg, var(--ag-forest), var(--ag-purple-deep));
+  box-shadow: 0 6px 24px rgba(139,92,246,.45);
   transform: translateY(-1px);
 }
 .crc-submit:active { transform: scale(.98); }
@@ -440,7 +440,7 @@ export default function CreateContract() {
                 <Field label="Insurance provider" placeholder="e.g. LIC, IFFCO-Tokio" value={insuranceProvider} onChange={e => setInsuranceProvider(e.target.value)} />
                 <Field label="Coverage amount" placeholder="e.g. 50000" type="number" value={coverageAmount} onChange={e => setCoverageAmount(e.target.value)} prefix="₹" />
                 {insuranceProvider && (
-                  <div style={{ display:"flex", alignItems:"center", gap:6, padding:".5rem .875rem", background:"#f0fdfa", border:"1px solid #5eead4", borderRadius:9, fontSize:".78rem", color:"#134e4a" }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:6, padding:".5rem .875rem", background:"#f4f0e8", border:"1px solid #5eead4", borderRadius:9, fontSize:".78rem", color:"#134e4a" }}>
                     ✅ Insurance: <strong>{insuranceProvider}</strong>{coverageAmount && ` · ₹${Number(coverageAmount).toLocaleString()} coverage`}
                   </div>
                 )}

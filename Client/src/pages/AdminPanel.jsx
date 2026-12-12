@@ -24,13 +24,13 @@ const styles = `
     font-family: 'Playfair Display', serif;
     font-size: 1.75rem;
     font-weight: 600;
-    color: #f5f5f5;
+    color: var(--ag-forest);
     margin: 0 0 4px;
   }
 
   .admin-panel-subtitle {
     font-size: 0.82rem;
-    color: #666;
+    color: #647668;
     margin: 0;
   }
 
@@ -43,8 +43,8 @@ const styles = `
 
   .admin-stat-card {
     flex: 1;
-    background: #161616;
-    border: 1px solid #252525;
+    background: var(--ag-forest);
+    border: 1px solid #41664c;
     border-radius: 12px;
     padding: 1rem 1.25rem;
     transition: border-color 0.2s, transform 0.2s;
@@ -52,14 +52,14 @@ const styles = `
   }
 
   .admin-stat-card:hover {
-    border-color: #333;
+    border-color: #55735a;
     transform: translateY(-2px);
   }
 
   .admin-stat-label {
     font-size: 0.7rem;
     font-weight: 500;
-    color: #555;
+    color: #bdd0be;
     text-transform: uppercase;
     letter-spacing: 0.1em;
     margin-bottom: 0.375rem;
@@ -84,8 +84,8 @@ const styles = `
   .admin-stat-card.amber .admin-stat-change { color: #fbbf24; }
 
   .admin-table-wrapper {
-    background: #111;
-    border: 1px solid #1e1e1e;
+    background: var(--ag-forest);
+    border: 1px solid #355543;
     border-radius: 16px;
     overflow: hidden;
     animation: fadeUp 0.5s ease 0.2s both;
@@ -101,7 +101,7 @@ const styles = `
     align-items: center;
     justify-content: space-between;
     padding: 1rem 1.25rem;
-    border-bottom: 1px solid #1e1e1e;
+    border-bottom: 1px solid #355543;
   }
 
   .admin-table-toolbar-title {
@@ -114,8 +114,8 @@ const styles = `
     display: flex;
     align-items: center;
     gap: 8px;
-    background: #1a1a1a;
-    border: 1px solid #2a2a2a;
+    background: #294836;
+    border: 1px solid #4a6b50;
     border-radius: 8px;
     padding: 0 0.75rem;
     height: 32px;
@@ -123,7 +123,7 @@ const styles = `
   }
 
   .admin-search-input:focus-within {
-    border-color: #dc2626;
+    border-color: var(--ag-purple);
   }
 
   .admin-search-input input {
@@ -136,7 +136,7 @@ const styles = `
     width: 160px;
   }
 
-  .admin-search-input input::placeholder { color: #444; }
+  .admin-search-input input::placeholder { color: #acbfae; }
 
   .admin-user-row {
     display: grid;
@@ -144,7 +144,7 @@ const styles = `
     gap: 1rem;
     align-items: center;
     padding: 1rem 1.25rem;
-    border-bottom: 1px solid #171717;
+    border-bottom: 1px solid #365a43;
     transition: background 0.15s;
     animation: rowIn 0.4s ease both;
   }
@@ -162,14 +162,14 @@ const styles = `
     grid-template-columns: 2fr 2fr 1fr 1fr 1.5fr auto;
     gap: 1rem;
     padding: 0.625rem 1.25rem;
-    border-bottom: 1px solid #1e1e1e;
-    background: #0d0d0d;
+    border-bottom: 1px solid #355543;
+    background: #183322;
   }
 
   .admin-th {
     font-size: 0.65rem;
     font-weight: 600;
-    color: #444;
+    color: #acbfae;
     text-transform: uppercase;
     letter-spacing: 0.1em;
   }
@@ -180,15 +180,15 @@ const styles = `
     width: 34px;
     height: 34px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #7f1d1d, #991b1b);
+    background: linear-gradient(135deg, var(--ag-purple-deep), #4d2b95);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 0.72rem;
     font-weight: 600;
-    color: #fca5a5;
+    color: #fff;
     flex-shrink: 0;
-    border: 1.5px solid #2a1010;
+    border: 1.5px solid #795ab2;
   }
 
   .admin-user-name-text {
@@ -202,7 +202,7 @@ const styles = `
 
   .admin-cell-text {
     font-size: 0.82rem;
-    color: #888;
+    color: #c0d0be;
   }
 
   .admin-role-chip {
@@ -218,7 +218,7 @@ const styles = `
 
   .admin-role-chip.farmer { background: rgba(74,222,128,0.1); color: #4ade80; border: 1px solid rgba(74,222,128,0.2); }
   .admin-role-chip.buyer { background: rgba(251,191,36,0.1); color: #fbbf24; border: 1px solid rgba(251,191,36,0.2); }
-  .admin-role-chip.company { background: rgba(96,165,250,0.1); color: #60a5fa; border: 1px solid rgba(96,165,250,0.2); }
+  .admin-role-chip.company { background: rgba(96,165,250,0.1); color: #d3c2ff; border: 1px solid rgba(96,165,250,0.2); }
   .admin-role-chip.admin { background: rgba(220,38,38,0.1); color: #f87171; border: 1px solid rgba(220,38,38,0.2); }
 
   .admin-status-chip {
@@ -308,7 +308,7 @@ const styles = `
   }
 
   .admin-doc-link {
-    color: #60a5fa;
+    color: #d3c2ff;
     font-size: 0.8rem;
     text-decoration: none;
     display: inline-flex;
@@ -317,12 +317,12 @@ const styles = `
     transition: color 0.15s;
   }
 
-  .admin-doc-link:hover { color: #93c5fd; }
+  .admin-doc-link:hover { color: #e5dafa; }
 
   .admin-empty {
     padding: 3rem;
     text-align: center;
-    color: #444;
+    color: #acbfae;
     font-size: 0.875rem;
   }
 
@@ -332,15 +332,15 @@ const styles = `
     justify-content: center;
     padding: 3rem;
     gap: 8px;
-    color: #555;
+    color: #bdd0be;
     font-size: 0.875rem;
   }
 
   .spinner {
     width: 16px;
     height: 16px;
-    border: 2px solid #333;
-    border-top-color: #dc2626;
+    border: 2px solid #55735a;
+    border-top-color: var(--ag-purple);
     border-radius: 50%;
     animation: spin 0.7s linear infinite;
   }
@@ -351,8 +351,8 @@ const styles = `
     position: fixed;
     bottom: 24px;
     right: 24px;
-    background: #1a1a1a;
-    border: 1px solid #2a2a2a;
+    background: #294836;
+    border: 1px solid #4a6b50;
     border-radius: 10px;
     padding: 0.75rem 1rem;
     font-family: 'DM Sans', sans-serif;
@@ -373,6 +373,14 @@ const styles = `
 
   .toast.success { border-color: rgba(74,222,128,0.3); }
   .toast.error { border-color: rgba(220,38,38,0.3); }
+
+  @media (max-width: 720px) {
+    .admin-stats-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .admin-stat-card { min-width: 0; }
+    .admin-table-wrapper { overflow-x: auto; }
+    .admin-table-head, .admin-user-row { min-width: 760px; }
+    .admin-table-toolbar { flex-wrap: wrap; gap: .75rem; }
+  }
 `;
 
 export default function AdminPanel() {
@@ -382,7 +390,14 @@ export default function AdminPanel() {
   const [toast, setToast] = useState(null);
   const { token } = useSelector((state) => state.auth);
 
-  useEffect(() => { fetchUsers(); }, []);
+  useEffect(() => {
+    let active = true;
+    getUsers(token)
+      .then(({ data }) => { if (active) setUsers(data); })
+      .catch(console.error)
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [token]);
 
   const showToast = (msg, type = "success") => {
     setToast({ msg, type });
@@ -465,7 +480,7 @@ export default function AdminPanel() {
         <div className="admin-table-toolbar">
           <span className="admin-table-toolbar-title">All Users ({filtered.length})</span>
           <div className="admin-search-input">
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="#444">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="#acbfae">
               <path d="M11.742 10.344a6.5 6.5 0 10-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 001.415-1.414l-3.85-3.85a1.007 1.007 0 00-.115-.099zM12 6.5a5.5 5.5 0 11-11 0 5.5 5.5 0 0111 0z"/>
             </svg>
             <input

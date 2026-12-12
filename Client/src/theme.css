@@ -1,0 +1,86 @@
+/* Shared brand tokens. Status and error colors remain distinct for clarity. */
+:root {
+  --ag-forest: #1f3d2b;
+  --ag-sand: #e8dcc4;
+  --ag-purple: #8b5cf6;
+  --ag-purple-deep: #7040d4;
+  --ag-purple-wash: #f1ebfb;
+  --ag-surface: #f8f7f1;
+}
+
+/* Public homepage */
+.home-page { --forest: var(--ag-forest); --cream: var(--ag-surface); --ink: var(--ag-forest); }
+.home-page .home-nav, .home-page .home-mobile-nav { background: #fbf9f2f5; }
+.home-page .home-button--dark { background: var(--ag-forest); }
+.home-page .home-button--dark:hover { background: #31583c; }
+.home-page .home-nav-cta { background: var(--ag-purple-deep); }
+.home-page .home-nav-cta:hover { background: #6034bc; }
+.home-page .home-button--light { background: var(--ag-sand); color: var(--ag-forest); }
+.home-page .eyebrow-dot, .home-page .section-kicker span { background: var(--ag-purple); }
+.home-page .hero-copy h1, .home-page .section-header h2, .home-page .cta-panel h2 { color: var(--ag-forest); }
+.home-page h1 em, .home-page h2 em, .home-page .intro-inner > p em { color: #7f9278; }
+.home-page .hero-label-icon, .home-page .way-icon { background: var(--ag-sand); color: var(--ag-forest); }
+.home-page .home-intro, .home-page .cta-panel { background: var(--ag-sand); }
+.home-page .home-ways, .home-page .home-cta { background: var(--ag-surface); }
+.home-page .way-link, .home-page .intro-detail a, .home-page .hero-text-link { color: #603bb2; }
+.home-page .way-link span { background: var(--ag-purple-wash); color: #7040d4; }
+.home-page .way-card:hover { border-color: #ccbce9; }
+.home-page .home-process, .home-page .home-footer { background: var(--ag-forest); }
+.home-page .process-lead h2 { color: #fff; }
+.home-page .process-lead h2 em { color: var(--ag-sand); }
+.home-page .section-kicker--light { color: var(--ag-sand); }
+.home-page .process-step > svg { color: #c3aef2; }
+.home-page .cta-leaf { color: #b6bca2; }
+.brand-lockup .brand-dot { color: var(--ag-purple); }
+.brand-lockup .brand-mark { background: var(--ag-forest); color: var(--ag-sand); }
+
+/* Sign-in and registration */
+.auth-page { background: var(--ag-surface); color: var(--ag-forest); }
+.auth-page .auth-eyebrow span { background: var(--ag-purple); }
+.auth-page .auth-content h1 { color: var(--ag-forest); }
+.auth-page .auth-submit { background: var(--ag-purple-deep); }
+.auth-page .auth-submit:hover:not(:disabled) { background: #6034bc; }
+.auth-page .auth-input-wrap:focus-within { border-color: var(--ag-purple); box-shadow: 0 0 0 3px #8b5cf622; }
+.auth-page .auth-role.selected { background: var(--ag-sand); border-color: #a99a7e; color: var(--ag-forest); }
+.auth-page .auth-role:has(input:focus-visible) { outline-color: var(--ag-purple); }
+.auth-page .auth-footer a { color: #603bb2; }
+.auth-page .auth-visual { background: var(--ag-forest); }
+.auth-page .auth-visual-copy h2 em { color: var(--ag-sand); }
+
+/* Shared role navigation */
+.portal-shell { background: var(--ag-surface); color: var(--ag-forest); }
+.portal-shell .portal-sidebar { background: var(--ag-forest); }
+.portal-shell .portal-nav-link.is-active { background: var(--ag-sand); color: var(--ag-forest); }
+.portal-shell .portal-workspace-icon, .portal-shell .portal-avatar, .portal-shell .portal-top-avatar { background: var(--ag-sand); color: var(--ag-forest); }
+.portal-shell .portal-topbar { background: #fcfbf7ed; border-color: #e9e5db; }
+.portal-shell .portal-count { background: var(--ag-purple-wash); color: #603bb2; }
+.portal-shell .portal-close { display: none; }
+@media (max-width: 900px) { .portal-shell .portal-close { display: grid; } }
+
+/* Marketplace and buyer pages */
+.market-page .ws-heading h1, .market-page .market-toolbar h2 { color: var(--ag-forest); }
+.market-page .ws-eyebrow span { background: var(--ag-purple); }
+.market-page .market-banner { background: linear-gradient(110deg, var(--ag-forest), #486249); }
+.market-page .market-banner h2 em { color: var(--ag-sand); }
+.market-page .market-card-visual, .market-page .market-card-visual.tone-1, .market-page .market-card-visual.tone-2 { background: var(--ag-sand); color: #70866b; }
+.market-page .market-card-visual.tone-1 { background: #eee5d4; }
+.market-page .market-card-visual.tone-2 { background: #e5e7db; }
+.market-page .market-search:focus-within { border-color: var(--ag-purple); box-shadow: 0 0 0 3px #8b5cf622; }
+.market-page .market-add { background: var(--ag-forest); }
+.market-page .market-add:hover:not(:disabled) { background: #31583c; }
+.market-page .market-add.added { background: #ecf3e8; color: #31583c; }
+.market-page .market-add:disabled { background: #e8ece5; color: #687568; }
+.portal-content .cart-page { background: var(--ag-surface); }
+.portal-content .orders-page { color: var(--ag-forest); }
+
+/* Account verification sits outside a role workspace. */
+.verify-page { margin: 0 auto; padding: 48px 20px; }
+.verify-page .verify-title { color: var(--ag-forest); }
+.verify-page .verify-card-header { background: #f9f5ec; }
+.verify-page .verify-submit-btn { background: var(--ag-purple-deep); }
+.verify-page .verify-submit-btn:hover:not(:disabled) { background: #6034bc; }
+.verify-page .verify-input:focus { border-color: var(--ag-purple); box-shadow: 0 0 0 3px #8b5cf622; }
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-shell *, .auth-page *, .home-page * { scroll-behavior: auto !important; }
+}
