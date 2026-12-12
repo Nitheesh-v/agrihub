@@ -1,31 +1,24 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { loginUser } from "@/services/authService";
+import { useDispatch } from "react-redux";
+import { loginSuccess } from "@/redux/slices/authSlice";
 
 export default function Login() {
   const [form, setForm] = useState({ email: "", password: "" });
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
       const { data } = await loginUser(form);
 
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify(data.user));
-
-      if (data.user.role === "admin") {
-        window.location.href = "/admin";
-      } else if (data.user.role === "farmer") {
-        window.location.href = "/farmer";
-      } else if (data.user.role === "company") {
-        window.location.href = "/company";
-      } else {
-        window.location.href = "/buyer";
-      }
+      dispatch(loginSuccess(data));
+      const dashboard = { admin: "/admin", farmer: "/farmer", company: "/company", buyer: "/buyer" };
+      navigate(dashboard[data.user.role] || "/login", { replace: true });
     } catch (err) {
-      console.log(err);
-      alert("Login failed ❌");
+      alert(err.response?.data?.message || "Login failed. Please try again.");
     }
   };
 

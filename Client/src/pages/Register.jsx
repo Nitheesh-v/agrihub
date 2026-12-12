@@ -159,6 +159,8 @@ export default function Register() {
               </label>
               <input
                 type="password"
+                minLength={8}
+                autoComplete="new-password"
                 placeholder="••••••••"
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
@@ -168,6 +170,7 @@ export default function Register() {
                 onFocus={(e) => (e.target.style.boxShadow = "0 0 0 3px #EAF3DE")}
                 onBlur={(e) => (e.target.style.boxShadow = "none")}
               />
+              <p className="text-xs text-gray-500">Use at least 8 characters (maximum 72 UTF-8 bytes).</p>
             </div>
 
             {/* Role selector — card style */}

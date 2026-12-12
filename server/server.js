@@ -16,6 +16,13 @@ const authRoutes = require("./routes/authRoutes");
 
 const app = express();
 
+// Set only to the exact number of trusted reverse proxies in the deployment.
+if (process.env.TRUST_PROXY_HOPS) {
+  const hops = Number(process.env.TRUST_PROXY_HOPS);
+  if (!Number.isInteger(hops) || hops < 0) throw new Error("TRUST_PROXY_HOPS must be a non-negative integer");
+  app.set("trust proxy", hops);
+}
+
 connectDB();
 
 app.use(cors());
