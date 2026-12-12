@@ -4,6 +4,7 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test",
+    "db:indexes": "node scripts/createIndexes.js",
     "start": "node server.js",
     "dev": "nodemon server.js"
   },

@@ -140,4 +140,9 @@ location: {
   { timestamps: true }
 );
 
+// Support company dashboards, open opportunities, and farmer application lists.
+contractSchema.index({ company: 1 });
+contractSchema.index({ status: 1 });
+contractSchema.index({ "applicants.farmer": 1 });
+
 module.exports = mongoose.model("Contract", contractSchema);

@@ -41,7 +41,7 @@ export default function PortalLayout({ role }) {
   const initials = (user?.name || portal.label).trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   const signOut = () => { dispatch(clearCart()); dispatch(logout()); navigate("/login", { replace: true }); };
 
-  return <div className="portal-shell">
+  return <div className={`portal-shell portal-shell--${role}`}>
     {open && <button type="button" className="portal-scrim" aria-label="Close navigation" onClick={() => setOpen(false)} />}
     <aside className={`portal-sidebar${open ? " is-open" : ""}`} aria-label={`${portal.label} navigation`}>
       <div className="portal-brand"><Brand light /><button type="button" className="portal-close" aria-label="Close navigation" onClick={() => setOpen(false)}><X size={20} /></button></div>

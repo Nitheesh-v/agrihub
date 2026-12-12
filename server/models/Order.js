@@ -16,5 +16,7 @@ const orderSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 orderSchema.index({ requestKey: 1 }, { unique: true, sparse: true });
+// The buyer history query filters by user and sorts newest first.
+orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.set("toJSON", { transform: (_doc, result) => { delete result.requestKey; return result; } });
 module.exports = mongoose.model("Order", orderSchema);

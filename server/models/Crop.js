@@ -21,4 +21,8 @@ const cropSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Support the public marketplace filter and each farmer's crop list.
+cropSchema.index({ isContractCrop: 1 });
+cropSchema.index({ farmer: 1 });
+
 module.exports = mongoose.model("Crop", cropSchema);
