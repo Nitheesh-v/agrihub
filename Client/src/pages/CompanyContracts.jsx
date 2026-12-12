@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { getCompanyContracts, approveFarmer, payAdvance, createInstallmentOrder, downloadAgreement, signAgreement } from "@/services/contractService";
+import { getCompanyContracts, approveFarmer, downloadAgreement, signAgreement } from "@/services/contractService";
 import { useSelector } from "react-redux";
-import API from "@/services/api";
+import { getDemoStatus, hasPendingDemoVerification, payDemo } from "@/services/demoPaymentService";
 
 const S = `
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display&display=swap');
@@ -236,79 +236,43 @@ const initials = name => (name||"?").split(" ").map(w=>w[0]).join("").slice(0,2)
 export default function CompanyContracts() {
   const [contracts, setContracts] = useState([]);
   const [expanded, setExpanded] = useState({});
+  const [demoEnabled, setDemoEnabled] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [paymentMessage, setPaymentMessage] = useState("");
   const { token } = useSelector(s => s.auth);
 
-  useEffect(() => { fetchContracts(); }, []);
-
+  useEffect(() => {
+    let active = true;
+    if (token) getCompanyContracts(token).then(({ data }) => { if (active) setContracts(data); }).catch(console.error);
+    return () => { active = false; };
+  }, [token]);
   const fetchContracts = async () => {
     try { const { data } = await getCompanyContracts(token); setContracts(data); }
-    catch (err) { console.error(err); }
+    catch (error) { console.error(error); }
+  };
+
+  useEffect(() => { getDemoStatus(token).then(({ data }) => setDemoEnabled(data.enabled)).catch(() => setDemoEnabled(false)); }, [token]);
+
+  const handleDemo = async (target) => {
+    setPaying(true);
+    setPaymentMessage("");
+    try {
+      await payDemo(target, token);
+      await fetchContracts();
+      setPaymentMessage("Test payment verified. No real money was transferred.");
+    } catch (err) {
+      setPaymentMessage(err.response?.data?.message || err.message || "Demo payment failed.");
+    } finally { setPaying(false); }
   };
 
   const handleApprove = async (contractId, farmerId) => {
     try { await approveFarmer(contractId, farmerId, token); fetchContracts(); }
-    catch (err) { console.error(err); }
-  };
-
-  const handlePayAdvance = async (contract) => {
-    try {
-      const amount = Number(prompt("Enter advance amount (₹)"));
-      if (!amount || amount <= 0) return;
-      const { data: order } = await payAdvance({ contractId: contract._id, amount }, token);
-      new window.Razorpay({
-        key: import.meta.env.VITE_RAZORPAY_KEY,
-        amount: order.amount, currency: "INR", order_id: order.id,
-        handler: async r => {
-          await API.post("/api/contracts/verify-payment",
-            { contractId: contract._id, amount, razorpay_payment_id: r.razorpay_payment_id, razorpay_order_id: r.razorpay_order_id, razorpay_signature: r.razorpay_signature },
-            { headers: { Authorization: `Bearer ${token}` } });
-          fetchContracts();
-        },
-      }).open();
-    } catch { alert("Payment failed"); }
-  };
-
-  const handleInstallment = async (contract) => {
-    try {
-      const amount = Number(prompt("Enter installment amount"));
-      if (!amount || amount <= 0) { alert("Invalid amount"); return; }
-      if (amount > contract.payment.remainingAmount) { alert("Cannot pay more than remaining amount"); return; }
-      const { data: order } = await createInstallmentOrder({ contractId: contract._id, amount }, token);
-      new window.Razorpay({
-        key: import.meta.env.VITE_RAZORPAY_KEY,
-        amount: order.amount, currency: "INR", order_id: order.id,
-        handler: async response => {
-          await API.post("/api/contracts/verify-installment",
-            { contractId: contract._id, amount, razorpay_payment_id: response.razorpay_payment_id, razorpay_order_id: response.razorpay_order_id, razorpay_signature: response.razorpay_signature },
-            { headers: { Authorization: `Bearer ${token}` } });
-          fetchContracts();
-        },
-      }).open();
-    } catch (err) { alert("Payment failed ❌"); }
-  };
-
-  const handleFinalPay = async contract => {
-    try {
-      const { data } = await API.post("/api/contracts/final/create",
-        { contractId: contract._id },
-        { headers: { Authorization: `Bearer ${token}` } });
-      new window.Razorpay({
-        key: import.meta.env.VITE_RAZORPAY_KEY,
-        amount: data.order.amount, currency: "INR", order_id: data.order.id,
-        handler: async response => {
-          await API.post("/api/contracts/final/verify",
-            { contractId: contract._id, razorpay_payment_id: response.razorpay_payment_id, razorpay_order_id: response.razorpay_order_id, razorpay_signature: response.razorpay_signature },
-            { headers: { Authorization: `Bearer ${token}` } });
-          alert("Final payment successful ✅");
-          fetchContracts();
-        },
-      }).open();
-    } catch (err) { alert(err.response?.data?.message || "Final payment failed ❌"); }
+    catch (err) { alert(err.response?.data?.message || "Unable to approve the farmer."); }
   };
 
   const handleSign = async id => {
     try { await signAgreement(id, token); fetchContracts(); }
-    catch { alert("Error signing"); }
+    catch (err) { alert(err.response?.data?.message || "Unable to sign the agreement."); }
   };
 
   const handleDownload = async id => {
@@ -317,31 +281,9 @@ export default function CompanyContracts() {
       const url = window.URL.createObjectURL(new Blob([res.data]));
       const a = document.createElement("a");
       a.href = url; a.setAttribute("download", "agreement.pdf");
-      document.body.appendChild(a); a.click();
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => window.URL.revokeObjectURL(url), 1000);
     } catch { alert("Download failed"); }
-  };
-
-  const handleStagePayment = async (contractId, stage) => {
-    try {
-      if (!contractId || !stage) { alert("Invalid contract or stage"); return; }
-      const cleanStage = stage.trim().toLowerCase();
-      const { data } = await API.post("/api/contracts/stage/create",
-        { contractId, stage: cleanStage },
-        { headers: { Authorization: `Bearer ${token}` } });
-      new window.Razorpay({
-        key: import.meta.env.VITE_RAZORPAY_KEY,
-        amount: data.order.amount, currency: "INR", order_id: data.order.id,
-        handler: async response => {
-          try {
-            await API.post("/api/contracts/stage/verify",
-              { contractId, stage: cleanStage, razorpay_payment_id: response.razorpay_payment_id, razorpay_order_id: response.razorpay_order_id, razorpay_signature: response.razorpay_signature },
-              { headers: { Authorization: `Bearer ${token}` } });
-            alert(`✅ ${cleanStage} funded successfully`);
-            fetchContracts();
-          } catch (err) { alert(err.response?.data?.message || "Verification failed ❌"); }
-        },
-      }).open();
-    } catch (err) { alert(err.response?.data?.message || "Payment failed ❌"); }
   };
 
   return (
@@ -353,6 +295,10 @@ export default function CompanyContracts() {
         <div className="cc-eyebrow">Contract management</div>
         <h1 className="cc-title">My Contracts</h1>
         <p className="cc-sub">{contracts.length} active contract{contracts.length !== 1 ? "s" : ""}</p>
+        <p role="status" style={{ marginTop: 12, padding: "10px 14px", borderRadius: 10, background: "#fffbeb", border: "1px solid #fde68a", color: "#92400e", fontSize: ".82rem" }}>
+          {demoEnabled ? "Razorpay Test Mode is enabled; no real money is transferred." : "Demo checkout is not configured."} Previous payment figures remain unverified and are separate from demo payments.
+        </p>
+        {paymentMessage && <p role="status" style={{ marginTop: 10, color: "#166534", fontSize: ".85rem" }}>{paymentMessage}</p>}
       </div>
 
       {contracts.length === 0 ? (
@@ -365,8 +311,10 @@ export default function CompanyContracts() {
         <div className="cc-list">
           {contracts.map((c, i) => {
             const isExpanded = expanded[c._id];
-            const allStagesPaid = c.paymentSchedule?.length > 0 && c.paymentSchedule.every(s => s.status === "paid");
-            const isFinalPaid = c.paymentHistory?.some(p => p.type === "final");
+            const fundedPaise = c.demo?.fundedPaise || 0;
+            const totalPaise = Math.round((c.payment?.totalAmount || 0) * 100);
+            const remainingPaise = Math.max(totalPaise - fundedPaise, 0);
+            const allStagesDemoPaid = (c.paymentSchedule || []).every(stage => c.demo?.stages?.some(paid => paid.stageId === stage._id));
 
             return (
               <div key={c._id} className="cc-card" style={{ animationDelay:`${i*0.07}s` }}>
@@ -395,8 +343,8 @@ export default function CompanyContracts() {
                 <div className="cc-payments">
                   {[
                     ["Total value", `₹${c.payment?.totalAmount ?? 0}`, "total"],
-                    ["Funded", `₹${c.payment?.fundedAmount ?? 0}`, "paid"],
-                    ["Final payable", `₹${Math.max(c.payment?.finalPayable ?? 0, 0)}`, "remaining"],
+                    ["Demo funded", `₹${(fundedPaise / 100).toFixed(2)}`, "paid"],
+                    ["Demo remaining", `₹${((c.demo?.final?.payment ? 0 : remainingPaise) / 100).toFixed(2)}`, "remaining"],
                   ].map(([label, val, cls]) => (
                     <div key={label} className="cc-payment-cell">
                       <div className="cc-payment-label">{label}</div>
@@ -407,15 +355,22 @@ export default function CompanyContracts() {
 
                 {/* ── Action Buttons ── */}
                 <div className="cc-actions">
-                  {!c.agreement?.companySigned && (
+                  {c.status === "approved" && c.agreement?.text && !c.agreement?.companySigned && (
                     <button className="cc-action-btn sign" onClick={() => handleSign(c._id)}>
                       ✍️ Sign agreement
                     </button>
                   )}
-                  <button className="cc-action-btn download" onClick={() => handleDownload(c._id)}>
+                  {c.agreement?.text && <button className="cc-action-btn download" onClick={() => handleDownload(c._id)}>
                     📥 Download PDF
-                  </button>
+                  </button>}
                 </div>
+
+                {c.agreement?.text && (
+                  <details style={{ margin: "0 1.25rem 1rem", fontSize: ".8rem", color: "#475569" }}>
+                    <summary style={{ cursor: "pointer", fontWeight: 600 }}>Review agreement</summary>
+                    <pre style={{ whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>{c.agreement.text}</pre>
+                  </details>
+                )}
 
                 {/* ── Expanded Section ── */}
                 {isExpanded && (
@@ -426,8 +381,8 @@ export default function CompanyContracts() {
                     <div className="cc-breakdown">
                       {[
                         ["Crop total", `₹${c.payment?.totalAmount ?? 0}`, "total"],
-                        ["Invested", `₹${c.payment?.fundedAmount ?? 0}`, "paid"],
-                        ["Final payable", `₹${Math.max(c.payment?.finalPayable ?? 0, 0)}`, "remaining"],
+                        ["Demo funded", `₹${(fundedPaise / 100).toFixed(2)}`, "paid"],
+                        ["Demo remaining", `₹${((c.demo?.final?.payment ? 0 : remainingPaise) / 100).toFixed(2)}`, "remaining"],
                       ].map(([label, val, cls]) => (
                         <div key={label} className="cc-payment-cell">
                           <div className="cc-payment-label">{label}</div>
@@ -447,37 +402,29 @@ export default function CompanyContracts() {
                               <div className="cc-stage-amount">₹{stage.amount}</div>
                             </div>
                             <div className="cc-stage-right">
-                              <span className={`cc-badge ${stage.status}`}>{stage.status}</span>
-                              {stage.status === "pending" && (
-                                <button className="cc-action-btn installment" style={{ padding:".35rem .7rem", fontSize:".72rem" }}
-                                  onClick={() => handleStagePayment(c._id, stage.stage?.toLowerCase().trim())}>
-                                  💰 Fund
+                              {c.demo?.stages?.some(paid => paid.stageId === stage._id) ? (
+                                <span className="cc-badge approved">Demo paid</span>
+                              ) : demoEnabled && c.status === "active" && !c.demo?.final?.payment ? (
+                                <button type="button" className="cc-action-btn installment" disabled={paying}
+                                  onClick={() => handleDemo({ kind: "contract-stage", contractId: c._id, stageId: stage._id })}>
+                                  {hasPendingDemoVerification({ kind: "contract-stage", contractId: c._id, stageId: stage._id }) ? "Retry verification" : "Pay stage · test"}
                                 </button>
-                              )}
+                              ) : <span className="cc-badge pending">Demo pending</span>}
                             </div>
                           </div>
                         ))}
                       </>
                     )}
 
-                    {/* Final Payment */}
-                    {allStagesPaid && !isFinalPaid && (c.payment?.finalPayable ?? 0) > 0 && (
-                      <>
-                        <div className="cc-section-label">Final Settlement</div>
-                        <div className="cc-final-banner">
-                          <div className="cc-final-info">
-                            <div className="cc-final-label">Remaining harvest payment</div>
-                            <div className="cc-final-amount">₹{c.payment.finalPayable}</div>
-                          </div>
-                          <button className="cc-action-btn final" onClick={() => handleFinalPay(c)}>
-                            💵 Pay Final Settlement
+                    <div className="cc-section-label">Demo final settlement</div>
+                    {c.demo?.final?.payment ? <p style={{ color: "#166534", fontSize: ".8rem" }}>Demo final payment recorded; no real money transferred.</p> : (
+                      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", fontSize: ".8rem", color: "#64748b" }}>
+                        <span>{!c.readyForSale ? "Farmer must mark the crop ready." : !allStagesDemoPaid ? "Complete all demo stages first." : remainingPaise < 100 ? "No demo final payment due." : `Demo final: ₹${(remainingPaise / 100).toFixed(2)}`}</span>
+                        {demoEnabled && c.status === "active" && c.readyForSale && allStagesDemoPaid && remainingPaise >= 100 && (
+                          <button type="button" className="cc-action-btn final" disabled={paying} onClick={() => handleDemo({ kind: "contract-final", contractId: c._id })}>
+                            {hasPendingDemoVerification({ kind: "contract-final", contractId: c._id }) ? "Retry verification" : "Pay final · test"}
                           </button>
-                        </div>
-                      </>
-                    )}
-                    {isFinalPaid && (
-                      <div style={{ display:"flex", alignItems:"center", gap:6, padding:".625rem .875rem", background:"#dcfce7", border:"1px solid #86efac", borderRadius:10, fontSize:".8rem", color:"#166534", fontWeight:500, marginTop:4 }}>
-                        ✅ Final payment completed
+                        )}
                       </div>
                     )}
 
@@ -495,9 +442,9 @@ export default function CompanyContracts() {
                               <div className="cc-applicant-email">{a.farmer?.email}</div>
                             </div>
                           </div>
-                          <button className="cc-approve-btn" disabled={a.status === "approved"}
+                          <button className="cc-approve-btn" disabled={c.status !== "open" || a.status !== "pending"}
                             onClick={() => handleApprove(c._id, a.farmer._id)}>
-                            {a.status === "approved" ? "Approved ✓" : "Approve"}
+                            {a.status === "pending" && c.status === "open" ? "Approve" : a.status === "approved" ? "Approved ✓" : "Not selected"}
                           </button>
                         </div>
                       ))
@@ -506,7 +453,7 @@ export default function CompanyContracts() {
                     {/* Payment History */}
                     {c.paymentHistory?.length > 0 && (
                       <>
-                        <div className="cc-section-label">Payment History</div>
+                        <div className="cc-section-label">Previous payment records · unverified</div>
                         {[...new Map(c.paymentHistory.map(p => [p.type, p])).values()].map((p, idx) => (
                           <div key={idx} className="cc-history-row">
                             <span className="cc-history-type">

@@ -1,37 +1,20 @@
 const mongoose = require("mongoose");
 
-const orderSchema = new mongoose.Schema(
-  {
-    user: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      required: true,
-    },
+const orderSchema = new mongoose.Schema({
+  user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  items: [{
+    crop: { type: mongoose.Schema.Types.ObjectId, ref: "Crop" },
+    name: String,
+    quantity: Number,
+    price: Number,
+  }],
+  totalAmount: { type: Number, required: true },
+  status: { type: String, enum: ["pending", "demo_paid", "paid", "shipped", "delivered"], default: "pending" },
+  // Older orders have no request key; new keys are unique across buyers and retries.
+  requestKey: { type: String },
+  demoPayment: { type: mongoose.Schema.Types.ObjectId, ref: "DemoPayment" },
+}, { timestamps: true });
 
-    items: [
-      {
-        crop: {
-          type: mongoose.Schema.Types.ObjectId,
-          ref: "Crop",
-        },
-        quantity: Number,
-        price: Number,
-      },
-    ],
-
-    totalAmount: {
-      type: Number,
-      required: true,
-    },
-
-    // 🔥 ADD THIS
-    status: {
-      type: String,
-      enum: ["pending", "paid", "shipped", "delivered"],
-      default: "paid",
-    },
-  },
-  { timestamps: true }
-);
-
+orderSchema.index({ requestKey: 1 }, { unique: true, sparse: true });
+orderSchema.set("toJSON", { transform: (_doc, result) => { delete result.requestKey; return result; } });
 module.exports = mongoose.model("Order", orderSchema);

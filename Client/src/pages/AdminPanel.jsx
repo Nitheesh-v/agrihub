@@ -406,8 +406,8 @@ export default function AdminPanel() {
       await verifyUser({ userId: id, status }, token);
       showToast(`User ${status === "verified" ? "approved ✓" : "rejected"}`, status === "verified" ? "success" : "error");
       fetchUsers();
-    } catch {
-      showToast("Action failed", "error");
+    } catch (err) {
+      showToast(err.response?.data?.message || "Action failed", "error");
     }
   };
 
@@ -518,10 +518,10 @@ export default function AdminPanel() {
                   )}
                 </div>
                 <div className="admin-actions">
-                  <button className="admin-btn admin-btn-approve" onClick={() => handleVerify(u._id, "verified")}>
+                  <button disabled={u.role === "admin" || !u.verification?.documentUrl} className="admin-btn admin-btn-approve" onClick={() => handleVerify(u._id, "verified")}>
                     ✓ Approve
                   </button>
-                  <button className="admin-btn admin-btn-reject" onClick={() => handleVerify(u._id, "rejected")}>
+                  <button disabled={u.role === "admin" || !u.verification?.documentUrl} className="admin-btn admin-btn-reject" onClick={() => handleVerify(u._id, "rejected")}>
                     ✕ Reject
                   </button>
                 </div>

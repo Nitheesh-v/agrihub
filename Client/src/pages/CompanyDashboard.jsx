@@ -68,8 +68,12 @@ export default function CompanyDashboard() {
   };
 
   const approve = async (contractId, farmerId) => {
-    await API.put("/api/contracts/approve", { contractId, farmerId }, { headers: { Authorization: `Bearer ${token}` } });
-    fetchContracts();
+    try {
+      await API.put("/api/contracts/approve", { contractId, farmerId }, { headers: { Authorization: `Bearer ${token}` } });
+      await fetchContracts();
+    } catch (err) {
+      alert(err.response?.data?.message || "Unable to approve the farmer.");
+    }
   };
 
   const totalPending = contracts.reduce((a, c) => a + (c.applicants?.filter(x => x.status === "pending").length ?? 0), 0);

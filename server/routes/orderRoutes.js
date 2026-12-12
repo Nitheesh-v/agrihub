@@ -1,17 +1,9 @@
 const express = require("express");
 const router = express.Router();
+const { protect, authorizeRoles } = require("../middleware/authMiddleware");
+const { createOrder, getOrders } = require("../controllers/orderController");
 
-const { protect } = require("../middleware/authMiddleware");
-
-const {
-  createOrder,
-  getOrders,
-} = require("../controllers/orderController");
-
-// ✅ CREATE ORDER
-router.post("/", protect, createOrder);
-
-// ✅ GET USER ORDERS
-router.get("/my", protect, getOrders);
-
+router.use(protect, authorizeRoles("buyer"));
+router.post("/", createOrder);
+router.get("/my", getOrders);
 module.exports = router;

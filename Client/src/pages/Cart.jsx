@@ -1,83 +1,42 @@
+import { useRef, useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { clearCart, increaseQty, decreaseQty, removeFromCart } from "@/redux/slices/cartSlice";
 import { createOrder } from "@/services/orderService";
-import { createPayment, verifyPayment } from "@/services/paymentService";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 export default function Cart() {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const inFlight = useRef(false);
+  const request = useRef(null);
   const items = useSelector((state) => state.cart?.items || []);
   const { token } = useSelector((state) => state.auth);
 
   const total = items.reduce((acc, item) => acc + item.crop.price * item.quantity, 0);
 
-  const loadRazorpay = () => {
-    return new Promise((resolve) => {
-      if (window.Razorpay) { resolve(true); return; }
-      const script = document.createElement("script");
-      script.src = "https://checkout.razorpay.com/v1/checkout.js";
-      script.async = true;
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
-    });
-  };
-
-  const handlePayment = async () => {
-    try {
-      const isLoaded = await loadRazorpay();
-      if (!isLoaded) { alert("Razorpay SDK failed to load"); return; }
-
-      const { data } = await createPayment(total, token);
-
-      const options = {
-        key: "rzp_test_Sav11ACOaXPU5P",
-        amount: data.amount,
-        currency: "INR",
-        name: "AgriHub",
-        description: "Crop Purchase",
-        order_id: data.id,
-        handler: async function (response) {
-          try {
-            const verifyRes = await verifyPayment({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            }, token);
-
-            if (verifyRes && verifyRes.status === 200) {
-              const orderData = {
-                items: items.map((item) => ({ crop: item.crop._id, quantity: item.quantity, price: item.crop.price })),
-                totalAmount: total,
-              };
-              await createOrder(orderData, token);
-              dispatch(clearCart());
-              alert("Payment verified & order placed!");
-            } else {
-              alert("Payment verification failed");
-            }
-          } catch (error) {
-            console.error("Handler Error:", error);
-          }
-        },
-      };
-
-      const rzp = new window.Razorpay(options);
-      rzp.open();
-    } catch (error) {
-      console.error(error);
-      alert("Payment failed");
-    }
-  };
-
   const handleOrder = async () => {
-    const orderData = {
-      items: items.map((item) => ({ crop: item.crop._id, quantity: item.quantity, price: item.crop.price })),
-      totalAmount: total,
-    };
-    await createOrder(orderData, token);
-    dispatch(clearCart());
-    alert("Order placed!");
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSubmitting(true);
+    setError("");
+    try {
+      const requestedItems = items.map((item) => ({ crop: item.crop._id, quantity: item.quantity, expectedPrice: item.crop.price }));
+      const fingerprint = JSON.stringify(requestedItems);
+      if (!request.current || request.current.fingerprint !== fingerprint) {
+        if (!window.crypto?.randomUUID) throw new Error("A secure browser connection is required to submit a request.");
+        request.current = { fingerprint, id: window.crypto.randomUUID() };
+      }
+      await createOrder({ items: requestedItems, requestId: request.current.id }, token);
+      dispatch(clearCart());
+      navigate("/buyer/orders", { state: { submitted: true } });
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || "Unable to submit your request. Please retry.");
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
+    }
   };
 
   if (items.length === 0) {
@@ -180,7 +139,7 @@ export default function Cart() {
 
         {/* Order Summary */}
         <div className="bg-white rounded-xl border border-gray-100 p-5">
-          <h2 className="text-sm font-medium text-gray-500 uppercase tracking-wide mb-4">Order summary</h2>
+          <h2 className="text-sm font-medium text-gray-500 uppercase tracking-wide mb-4">Request summary</h2>
 
           <div className="space-y-2 mb-4">
             {items.map((item, index) => (
@@ -192,27 +151,22 @@ export default function Cart() {
           </div>
 
           <div className="border-t border-gray-100 pt-3 flex justify-between">
-            <span className="font-medium text-gray-900">Total</span>
+            <span className="font-medium text-gray-900">Estimated total</span>
             <span className="font-medium text-gray-900">₹{total}</span>
           </div>
 
-          <div className="mt-5 space-y-2">
-            <button
-              onClick={handlePayment}
-              className="w-full h-11 rounded-lg text-sm font-medium transition-all active:scale-[0.98]"
-              style={{ background: "#27500A", color: "#EAF3DE" }}
-              onMouseEnter={(e) => (e.target.style.background = "#1a3d06")}
-              onMouseLeave={(e) => (e.target.style.background = "#27500A")}
-            >
-              Pay & place order — ₹{total}
-            </button>
-            <button
-              onClick={handleOrder}
-              className="w-full h-10 rounded-lg text-sm font-medium border border-gray-200 text-gray-700 hover:bg-gray-50 transition active:scale-[0.98]"
-            >
-              Place order without payment
-            </button>
+          <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
+            <strong>Demo checkout only.</strong> First save your request, then use Razorpay Test Mode in My Orders if configured. No real money is transferred; stock is not reserved and the farmer is not notified.
           </div>
+          {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+          <button
+            onClick={handleOrder}
+            disabled={submitting}
+            className="mt-4 w-full h-11 rounded-lg text-sm font-medium transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-wait"
+            style={{ background: "#27500A", color: "#EAF3DE" }}
+          >
+            {submitting ? "Saving request…" : "Save unpaid request"}
+          </button>
         </div>
 
       </div>

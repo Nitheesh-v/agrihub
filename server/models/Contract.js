@@ -102,6 +102,23 @@ location: {
 },
     
 
+    // Demo payments are isolated from unverified historical payment records.
+    demo: {
+      fundedPaise: { type: Number, default: 0 },
+      stages: [{
+        stageId: mongoose.Schema.Types.ObjectId,
+        stage: String,
+        amountPaise: Number,
+        payment: { type: mongoose.Schema.Types.ObjectId, ref: "DemoPayment" },
+        paidAt: Date,
+      }],
+      final: {
+        amountPaise: Number,
+        payment: { type: mongoose.Schema.Types.ObjectId, ref: "DemoPayment" },
+        paidAt: Date,
+      },
+    },
+
     // 📜 Agreement
    agreement: {
   text: String,

@@ -16,6 +16,7 @@ const userSchema = new mongoose.Schema(
     password: {
       type: String,
       required: true,
+      select: false,
     },
 
     role: {
@@ -50,5 +51,13 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// Never serialize password hashes, even when a query explicitly selects them.
+userSchema.set("toJSON", {
+  transform: (_doc, result) => {
+    delete result.password;
+    return result;
+  },
+});
 
 module.exports = mongoose.model("User", userSchema);

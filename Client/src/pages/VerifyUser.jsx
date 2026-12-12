@@ -1,6 +1,8 @@
 import { useState } from "react";
 import API from "@/services/api";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
+import { loginSuccess, logout } from "@/redux/slices/authSlice";
 
 const styles = `
   @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Playfair+Display:wght@600&display=swap');
@@ -158,88 +160,6 @@ const styles = `
 
   .verify-input.has-value { border-color: #bbf7d0; background: #f0fdf4; }
 
-  .verify-divider {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin: 1.25rem 0;
-  }
-
-  .verify-divider-line { flex: 1; height: 1px; background: #f5f5f4; }
-  .verify-divider-text { font-size: 0.72rem; color: #c4c0bb; }
-
-  .verify-drop-zone {
-    border: 2px dashed #e7e5e4;
-    border-radius: 12px;
-    padding: 1.75rem;
-    text-align: center;
-    cursor: pointer;
-    transition: all 0.2s;
-    background: #fafaf9;
-  }
-
-  .verify-drop-zone:hover {
-    border-color: #16a34a;
-    background: #f0fdf4;
-  }
-
-  .verify-drop-icon {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: #dcfce7;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 0 auto 0.75rem;
-    color: #16a34a;
-    transition: transform 0.2s;
-  }
-
-  .verify-drop-zone:hover .verify-drop-icon { transform: scale(1.1); }
-
-  .verify-drop-title {
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: #44403c;
-    margin-bottom: 3px;
-  }
-
-  .verify-drop-desc { font-size: 0.75rem; color: #a8a29e; }
-
-  .verify-doc-types {
-    display: flex;
-    gap: 0.5rem;
-    margin-top: 1.25rem;
-  }
-
-  .verify-doc-type {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0.4rem 0.75rem;
-    background: #fff;
-    border: 1px solid #e7e5e4;
-    border-radius: 8px;
-    font-size: 0.75rem;
-    color: #78716c;
-    transition: all 0.2s;
-    cursor: pointer;
-  }
-
-  .verify-doc-type:hover {
-    border-color: #16a34a;
-    color: #15803d;
-    background: #f0fdf4;
-  }
-
-  .verify-doc-type.selected {
-    border-color: #16a34a;
-    color: #15803d;
-    background: #dcfce7;
-    font-weight: 500;
-  }
-
   .verify-info-box {
     background: #f0fdf4;
     border: 1px solid #bbf7d0;
@@ -361,14 +281,13 @@ const styles = `
   .verify-success-desc { font-size: 0.78rem; color: #15803d; }
 `;
 
-const DOC_TYPES = ["Aadhaar", "PAN Card", "License", "GST Cert"];
-
 export default function VerifyUser() {
   const [documentUrl, setDocumentUrl] = useState("");
-  const [selectedDoc, setSelectedDoc] = useState("Aadhaar");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const { token } = useSelector((state) => state.auth);
+  const { token, user } = useSelector((state) => state.auth);
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -380,11 +299,11 @@ export default function VerifyUser() {
         { documentUrl },
         { headers: { Authorization: `Bearer ${token}` } }
       );
+      dispatch(loginSuccess({ token, user: { ...user, isVerified: false, verification: { ...user.verification, status: "pending" } } }));
       setSubmitted(true);
       setDocumentUrl("");
     } catch (err) {
-      console.log(err.response?.data || err.message);
-      alert("Error submitting ❌");
+      alert(err.response?.data?.message || "Error submitting. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -398,7 +317,7 @@ export default function VerifyUser() {
         <div className="verify-eyebrow">Identity Verification</div>
         <h1 className="verify-title">Verify Your Account</h1>
         <p className="verify-desc">
-          Submit your official document to unlock full platform access. Verification is reviewed within 24 hours.
+          Submit a document link for review. After approval, sign in again to access your dashboard.
         </p>
       </div>
 
@@ -407,7 +326,7 @@ export default function VerifyUser() {
           <div className="verify-card-icon">🪪</div>
           <div>
             <p className="verify-card-title">Document Submission</p>
-            <p className="verify-card-subtitle">Accepted: Aadhaar, PAN, Driving License, GST Certificate</p>
+            <p className="verify-card-subtitle">Provide a link for your account review</p>
           </div>
         </div>
 
@@ -427,24 +346,6 @@ export default function VerifyUser() {
           )}
 
           <form onSubmit={handleSubmit}>
-            <div style={{ marginBottom: "1rem" }}>
-              <div className="verify-label">
-                <span className="verify-label-text">Document Type</span>
-              </div>
-              <div className="verify-doc-types">
-                {DOC_TYPES.map(doc => (
-                  <button
-                    type="button"
-                    key={doc}
-                    className={`verify-doc-type ${selectedDoc === doc ? "selected" : ""}`}
-                    onClick={() => setSelectedDoc(doc)}
-                  >
-                    {doc}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             <div className="verify-field">
               <div className="verify-label">
                 <span className="verify-label-text">Document URL / Link</span>
@@ -457,29 +358,13 @@ export default function VerifyUser() {
                 </svg>
                 <input
                   type="url"
+                  required
                   className={`verify-input ${documentUrl ? "has-value" : ""}`}
-                  placeholder={`https://drive.google.com/your-${selectedDoc.toLowerCase().replace(" ", "-")}`}
+                  placeholder="https://example.com/document"
                   value={documentUrl}
                   onChange={(e) => setDocumentUrl(e.target.value)}
                 />
               </div>
-            </div>
-
-            <div className="verify-divider">
-              <div className="verify-divider-line" />
-              <span className="verify-divider-text">or</span>
-              <div className="verify-divider-line" />
-            </div>
-
-            <div className="verify-drop-zone">
-              <div className="verify-drop-icon">
-                <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor">
-                  <path d="M.5 9.9a.5.5 0 01.5.5v2.5a1 1 0 001 1h12a1 1 0 001-1v-2.5a.5.5 0 011 0v2.5a2 2 0 01-2 2H2a2 2 0 01-2-2v-2.5a.5.5 0 01.5-.5z"/>
-                  <path d="M7.646 1.146a.5.5 0 01.708 0l3 3a.5.5 0 01-.708.708L8.5 2.707V11.5a.5.5 0 01-1 0V2.707L5.354 4.854a.5.5 0 11-.708-.708l3-3z"/>
-                </svg>
-              </div>
-              <div className="verify-drop-title">Drag & drop your document</div>
-              <div className="verify-drop-desc">PDF, JPG or PNG up to 5MB</div>
             </div>
 
             <div className="verify-info-box">
@@ -488,11 +373,14 @@ export default function VerifyUser() {
                 <path d="M8.93 6.588l-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533L8.93 6.588zM9 4.5a1 1 0 11-2 0 1 1 0 012 0z"/>
               </svg>
               <span className="verify-info-text">
-                Your document is encrypted and stored securely. It is only used for identity verification and is never shared with third parties.
+                Only the link is stored here; the file stays with your chosen provider. Make sure the review team can access it and avoid sharing sensitive documents until secure document handling is available.
               </span>
             </div>
 
             <div className="verify-card-footer">
+              <button type="button" className="verify-cancel-btn" onClick={() => { dispatch(logout()); navigate("/login"); }}>
+                Sign in again
+              </button>
               <button type="button" className="verify-cancel-btn" onClick={() => setDocumentUrl("")}>
                 Clear
               </button>

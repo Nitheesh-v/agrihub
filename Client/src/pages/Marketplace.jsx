@@ -1,94 +1,42 @@
 import { useEffect, useState } from "react";
-import { getCrops } from "@/services/cropService";
-import { useDispatch } from "react-redux";
-import { addToCart } from "@/redux/slices/cartSlice";
+import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
+import { ArrowRight, Check, Leaf, MapPin, Search, ShoppingBasket, ShoppingCart, Sprout } from "lucide-react";
+import { getCrops } from "@/services/cropService";
+import { addToCart } from "@/redux/slices/cartSlice";
+import "./workspace.css";
 
 export default function Marketplace() {
   const [crops, setCrops] = useState([]);
-  const [added, setAdded] = useState({});
+  const [added, setAdded] = useState("");
   const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const dispatch = useDispatch();
+  const cartCount = useSelector((state) => state.cart.items.reduce((sum, item) => sum + item.quantity, 0));
 
-  useEffect(() => { fetchCrops(); }, []);
-
-  const fetchCrops = async () => { const { data } = await getCrops(); setCrops(data); };
+  useEffect(() => {
+    let active = true;
+    getCrops().then(({ data }) => { if (active) setCrops(data); }).catch(() => { if (active) setError("We couldn’t load the marketplace. Please refresh and try again."); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   const handleAdd = (crop) => {
     dispatch(addToCart({ crop: { _id: crop._id, name: crop.name, price: Number(crop.price), quantity: crop.quantity, location: crop.location }, quantity: 1 }));
-    setAdded((p) => ({ ...p, [crop._id]: true }));
-    setTimeout(() => setAdded((p) => ({ ...p, [crop._id]: false })), 1800);
+    setAdded(crop._id);
+    window.setTimeout(() => setAdded((current) => current === crop._id ? "" : current), 1800);
   };
+  const query = search.trim().toLowerCase();
+  const filtered = crops.filter((crop) => crop.name?.toLowerCase().includes(query) || crop.location?.toLowerCase().includes(query));
 
-  const filtered = crops.filter((c) => c.name?.toLowerCase().includes(search.toLowerCase()) || c.location?.toLowerCase().includes(search.toLowerCase()));
-
-  return (
-    <div className="min-h-screen p-6" style={{ background: "linear-gradient(135deg,#f0fdf4,#fefce8)" }}>
-      <div className="max-w-5xl mx-auto">
-
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 ani-fadeup">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl shadow-md flex items-center justify-center" style={{ background: "linear-gradient(135deg,#166534,#3B6D11)" }}>
-              <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="white" strokeWidth="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0"/></svg>
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-green-900">Marketplace</h1>
-              <p className="text-sm text-green-600">{filtered.length} crops available</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="relative">
-              <svg viewBox="0 0 24 24" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search crops..." className="pl-9 pr-4 h-10 rounded-xl border border-green-200 text-sm bg-white focus:outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100 transition w-52" />
-            </div>
-            <Link to="/buyer/cart">
-              <button className="flex items-center gap-2 px-4 h-10 rounded-xl text-sm font-bold text-green-800 bg-green-100 hover:bg-green-200 border border-green-200 transition-all hover:scale-105">
-                <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0"/></svg>
-                Cart
-              </button>
-            </Link>
-          </div>
-        </div>
-
-        {/* Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filtered.map((crop, i) => (
-            <div key={crop._id} className={`bg-white rounded-2xl shadow-sm border border-green-100 overflow-hidden ani-fadeup stagger-${Math.min(i+1,5)} hover:shadow-lg hover:-translate-y-1 transition-all`}>
-              <div className="h-1.5" style={{ background: "linear-gradient(90deg,#166534,#86efac,#fbbf24)" }} />
-              <div className="p-5">
-                <div className="flex items-start justify-between mb-4">
-                  <div className="w-14 h-14 rounded-2xl border border-green-100 flex items-center justify-center" style={{ background: "linear-gradient(135deg,#dcfce7,#f0fdf4)" }}>
-                    <svg viewBox="0 0 24 24" className="w-8 h-8" fill="#166534"><path d="M12 2C9 7 4 9 4 14a8 8 0 0016 0c0-5-5-7-8-12z"/></svg>
-                  </div>
-                  <span className="text-xs font-bold px-3 py-1 rounded-full bg-green-100 text-green-800 border border-green-200">In stock</span>
-                </div>
-                <h3 className="font-black text-gray-900 text-lg mb-1">{crop.name}</h3>
-                <p className="text-xs text-gray-400 mb-4 flex items-center gap-1">
-                  <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                  {crop.location}
-                </p>
-                <div className="grid grid-cols-2 gap-2 mb-4">
-                  <div className="bg-green-50 rounded-xl p-3 border border-green-100">
-                    <p className="text-xs text-green-600 mb-1">Price</p>
-                    <p className="font-black text-green-900">₹{crop.price}</p>
-                  </div>
-                  <div className="bg-amber-50 rounded-xl p-3 border border-amber-100">
-                    <p className="text-xs text-amber-600 mb-1">Available</p>
-                    <p className="font-black text-amber-900">{crop.quantity}</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => handleAdd(crop)}
-                  className="w-full h-11 rounded-xl text-sm font-bold transition-all hover:scale-105 active:scale-95"
-                  style={{ background: added[crop._id] ? "linear-gradient(135deg,#dcfce7,#bbf7d0)" : "linear-gradient(135deg,#166534,#3B6D11)", color: added[crop._id] ? "#166534" : "white" }}>
-                  {added[crop._id] ? "✓ Added to cart!" : "Add to cart"}
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
+  return <div className="ws-page market-page">
+    <div className="ws-heading"><div><div className="ws-eyebrow"><span /> THE MARKETPLACE</div><h1>Fresh possibilities <em>start here.</em></h1><p>Explore the produce listed by our farming community.</p></div><Link to="/buyer/cart" className="ws-button ws-button--light"><ShoppingCart size={16} /> View cart {cartCount > 0 && <span className="ws-button-count">{cartCount}</span>} <ArrowRight size={15} /></Link></div>
+    <div className="market-banner"><div><span>FROM THE GROUND UP</span><h2>A little closer to<br /><em>where it grows.</em></h2><p>Discover produce, save your favourites to your cart, and explore at your own pace.</p></div><div className="market-banner-art"><Sprout size={150} strokeWidth={0.75} /><span>GROWING CONNECTIONS, NATURALLY</span></div></div>
+    <div className="market-toolbar"><div><h2>Explore crops</h2><p>{loading ? "Finding fresh listings…" : `${filtered.length} ${filtered.length === 1 ? "listing" : "listings"} to explore`}</p></div><div className="market-search"><Search size={17} /><input aria-label="Search crops or locations" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search crop or location" /></div></div>
+    {error ? <div className="ws-empty" role="alert"><span className="ws-empty-icon"><Leaf size={29} /></span><h3>Something went wrong</h3><p>{error}</p><button type="button" className="ws-button ws-button--light" onClick={() => window.location.reload()}>Try again</button></div> : loading ? <div className="ws-loading" role="status"><span className="ws-spinner" /> Loading listings…</div> : filtered.length === 0 ? <div className="ws-empty"><span className="ws-empty-icon"><ShoppingBasket size={30} strokeWidth={1.5} /></span><h3>{query ? "Nothing found just yet" : "A fresh start awaits"}</h3><p>{query ? "Try a different crop name or location." : "There aren’t any crop listings to explore right now."}</p>{query && <button type="button" className="ws-button ws-button--light" onClick={() => setSearch("")}>Clear search</button>}</div> : <div className="market-grid">{filtered.map((crop, index) => {
+      const available = Number(crop.quantity) > 0;
+      return <article className="market-card" key={crop._id} style={{ animationDelay: `${Math.min(index, 6) * 0.05}s` }}><div className={`market-card-visual tone-${index % 3}`}><div className="market-card-pattern" /><span className="market-crop-mark"><Sprout size={55} strokeWidth={1.05} /></span><span className={`market-availability${available ? "" : " unavailable"}`}><span />{available ? "Available" : "Unavailable"}</span><span className="market-visual-index">AGRIHUB / PRODUCE</span></div><div className="market-card-content"><div className="market-card-top"><div><span className="market-label">FARMER LISTING</span><h3>{crop.name || "Crop listing"}</h3></div><span className="market-card-leaf"><Leaf size={16} /></span></div><p className="market-location"><MapPin size={14} /> {crop.location || "Location not specified"}</p><div className="market-card-meta"><div><span>PRICE / UNIT</span><strong>₹{crop.price ?? "—"}</strong></div><div><span>AVAILABLE</span><strong>{crop.quantity ?? "—"} <small>units</small></strong></div></div><button type="button" className={`market-add${added === crop._id ? " added" : ""}`} disabled={!available} onClick={() => handleAdd(crop)}>{added === crop._id ? <><Check size={16} /> Added to cart</> : <>Add to cart <ArrowRight size={16} /></>}</button></div></article>;
+    })}</div>}
+    <div className="ws-footnote"><Leaf size={15} /><span>Marketplace requests don’t reserve stock or notify farmers yet. Checkout, when configured, is for demo payments only.</span></div>
+  </div>;
 }

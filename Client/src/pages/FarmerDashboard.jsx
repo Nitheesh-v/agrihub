@@ -67,10 +67,14 @@ export default function FarmerDashboard() {
   const [contracts, setContracts] = useState([]);
   const { token, user } = useSelector((s) => s.auth);
 
-  useEffect(() => { if (token) fetchContracts(); }, [token]);
+  useEffect(() => {
+    let active = true;
+    if (token) getFarmerContracts(token).then(({ data }) => { if (active) setContracts(data); }).catch(console.error);
+    return () => { active = false; };
+  }, [token]);
   const fetchContracts = async () => {
     try { const { data } = await getFarmerContracts(token); setContracts(data); }
-    catch (e) { console.error(e); }
+    catch (error) { console.error(error); }
   };
 
   const approved = contracts.filter((c) =>
@@ -86,20 +90,10 @@ const totalEarned = approved.reduce((a, c) => {
 }, 0);
  const stats = [
   { label:"Active contracts", value: approved.length, cls:"green", icon:"📋" },
-  { label:"Earned income", value:`₹${totalEarned.toLocaleString()}`, cls:"teal", icon:"💸" },
-  { label:"Advance received", value:`₹${totalAdvance.toLocaleString()}`, cls:"amber", icon:"💰" },
+  { label:"Recorded income", value:`₹${totalEarned.toLocaleString()}`, cls:"teal", icon:"💸" },
+  { label:"Recorded advance", value:`₹${totalAdvance.toLocaleString()}`, cls:"amber", icon:"💰" },
   { label:"Remaining payment", value:`₹${totalRemaining.toLocaleString()}`, cls:"blue", icon:"⏳" },
 ];
-
-  const getMyStagePayments = (contract) => {
-  return contract.paymentSchedule?.map((s) => ({
-    stage: s.stage,
-    amount: s.amount,
-    status: s.status,
-  })) || [];
-
-  
-};
 
 const handleReady = async (contractId) => {
   try {
@@ -113,12 +107,13 @@ const handleReady = async (contractId) => {
     fetchContracts();
 
   } catch (err) {
-    alert("Failed ❌");
+    alert(err.response?.data?.message || "Unable to mark ready for sale.");
   }
 };
   return (
     <div className="fd">
       <style>{S}</style>
+      <div role="status" style={{ marginBottom: 16, padding: "10px 14px", borderRadius: 10, background: "#fffbeb", border: "1px solid #fde68a", color: "#92400e", fontSize: ".82rem" }}>Razorpay Test Mode only: demo payments never transfer real money. Previous payment figures remain unverified.</div>
 
       {/* Welcome banner */}
       <div className="fd-banner">
@@ -181,50 +176,26 @@ const handleReady = async (contractId) => {
                     <div className="fd-payment-val total">₹{c.payment?.totalAmount ?? 0}</div>
                   </div>
                   <div className="fd-payment-cell">
-                    <div className="fd-payment-label">Advance</div>
-                    <div className="fd-payment-val advance">₹{c.payment?.advancePaid ?? 0}</div>
+                    <div className="fd-payment-label">Demo funded</div>
+                    <div className="fd-payment-val advance">₹{((c.demo?.fundedPaise || 0) / 100).toFixed(2)}</div>
                   </div>
                   <div className="fd-payment-cell">
-                    <div className="fd-payment-label">Remaining</div>
-                    <div className="fd-payment-val remaining">₹{c.payment?.remainingAmount ?? 0}</div>
+                    <div className="fd-payment-label">Demo remaining</div>
+                    <div className="fd-payment-val remaining">₹{(c.demo?.final?.payment ? 0 : Math.max((c.payment?.totalAmount || 0) - (c.demo?.fundedPaise || 0) / 100, 0)).toFixed(2)}</div>
                   </div>
-                  {c.paymentSchedule?.length > 0 && (
-  <div style={{ marginTop: "10px" }}>
-    <div style={{ fontSize: ".7rem", color: "#9ca3af", marginBottom: "4px" }}>
-      Payment Stages
-    </div>
-{!c.readyForSale ? (
-  <button
-    className="fd-btn-primary"
-    style={{ marginTop: "10px" }}
-    onClick={() => handleReady(c._id)}
-  >
-    ✅ Mark Ready for Sale
-  </button>
-) : (
-  <div style={{ marginTop: "10px", color: "#16a34a", fontWeight: "600" }}>
-    ✔ Ready for Sale
-  </div>
-)}
-    {c.paymentSchedule.map((s, idx) => (
-      <div key={idx} style={{
-        display: "flex",
-        justifyContent: "space-between",
-        fontSize: ".75rem",
-        padding: "4px 6px",
-        background: "#f9fafb",
-        borderRadius: "6px",
-        marginBottom: "3px"
-      }}>
-        <span style={{ textTransform: "capitalize" }}>{s.stage}</span>
-        <span>
-          ₹{s.amount} — {s.status === "paid" ? "✅ Paid" : "⏳ Pending"}
-        </span>
-      </div>
-      
-    ))}
-  </div>
-)}
+                </div>
+                <div style={{ marginTop: 12 }}>
+                  {!c.readyForSale ? (
+                    <button className="fd-btn-primary" disabled={c.status !== "active" || !c.agreement?.isSigned}
+                      title={c.agreement?.isSigned ? "" : "Both parties must sign the agreement first"}
+                      onClick={() => handleReady(c._id)}>Mark ready for sale</button>
+                  ) : <div style={{ color: "#16a34a", fontWeight: 600 }}>✔ Ready for sale</div>}
+                  {(c.paymentSchedule || []).map((stage) => (
+                    <div key={stage._id} style={{ display: "flex", justifyContent: "space-between", fontSize: ".75rem", padding: "4px 6px", background: "#f9fafb", borderRadius: 6, marginTop: 4 }}>
+                      <span style={{ textTransform: "capitalize" }}>{stage.stage}</span>
+                      <span>₹{stage.amount} — {c.demo?.stages?.some(paid => paid.stageId === stage._id) ? "Demo paid" : "Demo pending"}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
