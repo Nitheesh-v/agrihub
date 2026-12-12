@@ -1,42 +1,31 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 
-const NAV_LINKS = ["Funding", "Marketplace", "About", "Contact"];
+const NAV_LINKS = ["Contracts", "Marketplace", "About", "Contact"];
 const STATS = [
-  { value: "15K+", label: "Active farmers" },
-  { value: "₹40L+", label: "Funding provided" },
-  { value: "500+", label: "Partner companies" },
-  { value: "92%", label: "Success rate" },
+  { value: "🌾", label: "Crop listings" },
+  { value: "📋", label: "Contract applications" },
+  { value: "📝", label: "Agreement review" },
+  { value: "🛒", label: "Unpaid requests" },
 ];
 const WHY = [
-  { icon: "💸", title: "Zero interest funding", desc: "Get capital without any interest charges from verified partners" },
-  { icon: "🏪", title: "Direct market access", desc: "Sell directly to buyers with zero middlemen cuts" },
-  { icon: "✅", title: "Guaranteed purchase", desc: "Your harvest is guaranteed to be bought at fair prices" },
+  { icon: "🌱", title: "Discover produce", desc: "Explore crop listings from farmers" },
+  { icon: "📋", title: "Manage opportunities", desc: "Apply to company contracts and track applications" },
+  { icon: "📝", title: "Review agreements", desc: "Review and sign an agreement with the other party" },
 ];
 const HOW_IT_WORKS = [
-  { step: 1, emoji: "📝", title: "Apply for funding", desc: "Submit your farming plan and required documents online" },
-  { step: 2, emoji: "🔍", title: "Get approved", desc: "Our partners review and approve your application" },
-  { step: 3, emoji: "💰", title: "Receive funds", desc: "Get funding directly in your bank account" },
-  { step: 4, emoji: "🌾", title: "Grow & sell", desc: "Cultivate crops and sell back at guaranteed rates" },
+  { step: 1, emoji: "🔍", title: "Explore contracts", desc: "Find open opportunities posted by companies" },
+  { step: 2, emoji: "📝", title: "Apply", desc: "Submit an application for a contract" },
+  { step: 3, emoji: "✅", title: "Review selection", desc: "The company reviews its applicants" },
+  { step: 4, emoji: "📄", title: "Review and sign", desc: "Both parties can review and sign an agreement" },
 ];
 const ROLES = [
-  {
-    emoji: "👨‍🌾", title: "For Farmers", color: "#14532d", accent: "#4ade80",
-    items: ["Get pre-harvest funding", "Guaranteed buyers", "Fair market prices", "Direct market access"],
-  },
-  {
-    emoji: "🏢", title: "For Companies", color: "#1e3a8a", accent: "#60a5fa",
-    items: ["Reliable raw materials", "Consistent quality control", "Reduced procurement costs", "Direct farmer partnerships"],
-  },
-  {
-    emoji: "🛒", title: "For Buyers", color: "#78350f", accent: "#fbbf24",
-    items: ["Farm-fresh produce", "Lower prices, no markup", "Quality transparency", "Support local farmers"],
-  },
-];
-const TESTIMONIALS = [
-  { name: "Ravi Kumar", role: "Wheat Farmer, Punjab", avatar: "RK", text: "AgriHub helped me get ₹2L in funding before sowing. No interest, no middlemen. My income doubled this season." },
-  { name: "Priya Foods Ltd.", role: "Food Processing Company", avatar: "PF", text: "We now source directly from 200+ verified farmers. Quality is consistent and costs are 30% lower than market." },
-  { name: "Anita Singh", role: "Organic Produce Buyer", avatar: "AS", text: "I get farm-fresh vegetables at wholesale prices. I can see exactly where my food comes from." },
+  { emoji: "👨‍🌾", title: "For Farmers", color: "#14532d", accent: "#4ade80",
+    items: ["List crops", "Browse contracts", "Track applications", "Review agreements"] },
+  { emoji: "🏢", title: "For Companies", color: "#1e3a8a", accent: "#60a5fa",
+    items: ["Post contracts", "Review applications", "Select a farmer", "Manage agreements"] },
+  { emoji: "🛒", title: "For Buyers", color: "#78350f", accent: "#fbbf24",
+    items: ["Browse produce", "Search crop listings", "Save unpaid requests", "View request history"] },
 ];
 
 export const Home = () => {
@@ -104,7 +93,7 @@ export const Home = () => {
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold mb-6" style={{ background: "rgba(74,222,128,0.15)", color: "#4ade80", border: "1px solid rgba(74,222,128,0.3)" }}>
                 <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                India's #1 Agricultural Network
+                A place to connect in agriculture
               </div>
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold leading-tight mb-6" style={{ color: "#EAF3DE" }}>
                 Empowering<br />
@@ -112,12 +101,12 @@ export const Home = () => {
                 together.
               </h1>
               <p className="text-base sm:text-lg leading-relaxed mb-8" style={{ color: "#9FE1CB", maxWidth: 480 }}>
-                Connect with funding partners and sell directly to buyers. Eliminate middlemen, maximize profits, and build sustainable agricultural partnerships.
+                Explore crop listings and contract opportunities in one place, built for farmers, buyers, and companies.
               </p>
               <div className="flex flex-wrap gap-3 mb-10">
                 <Link to="/register">
                   <button className="h-11 px-7 rounded-xl text-sm font-semibold transition-all hover:scale-105 active:scale-95 shadow-lg" style={{ background: "#EAF3DE", color: "#27500A" }}>
-                    🌾 Get funding
+                    🌾 Explore AgriHub
                   </button>
                 </Link>
                 <Link to="/register">
@@ -126,8 +115,11 @@ export const Home = () => {
                   </button>
                 </Link>
               </div>
+              <p role="status" className="mb-6 rounded-xl border border-amber-300/40 bg-amber-100/10 px-4 py-3 text-sm leading-relaxed" style={{ color: "#fef3c7" }}>
+                Online and contract payments are temporarily paused. Marketplace requests are unpaid, do not reserve stock, and do not notify farmers yet.
+              </p>
               <div className="flex flex-wrap items-center gap-6">
-                {[["🔒", "100% Secure"], ["✅", "Verified Partners"], ["⚡", "Instant Disbursal"]].map(([icon, label]) => (
+                {[["🌱", "Crop listings"], ["📋", "Contract applications"], ["📝", "Agreement review"]].map(([icon, label]) => (
                   <div key={label} className="flex items-center gap-2">
                     <span className="text-base">{icon}</span>
                     <span className="text-sm font-medium" style={{ color: "#9FE1CB" }}>{label}</span>
@@ -184,17 +176,17 @@ export const Home = () => {
             {[
               {
                 emoji: "📋", title: "Contract cultivation", bg: "#14532d",
-                desc: "Companies fund farmers before planting. Digital agreements guarantee purchase at fair market prices post-harvest.",
-                note: "Contracted crops are exclusively for the funding company and cannot be sold in the open marketplace.",
+                desc: "Companies can post crop contracts, review applications, and prepare agreements with selected farmers.",
+                note: "Contract crop listings are kept separate from the public marketplace.",
                 noteLabel: "⚠ Important note",
-                features: ["Secured supply for companies", "Guaranteed fair income for farmers", "Zero middlemen involvement"],
+                features: ["Post and explore opportunities", "Review applications", "Review agreements"],
               },
               {
                 emoji: "🏪", title: "Direct sales portal", bg: "#d97706",
-                desc: "List your harvest directly on our marketplace. Connect with buyers, shops, and factories without intermediaries.",
-                note: "Access farm-fresh produce directly from farmers. Quality guaranteed, fair prices, support local agriculture.",
+                desc: "Farmers can list crops, and buyers can browse and save unpaid requests.",
+                note: "Requests are saved to the buyer’s history only; availability and fulfilment are not confirmed.",
                 noteLabel: "👥 For buyers",
-                features: ["Better prices, faster sales", "Direct buyer relationships", "Fresh produce at lower costs"],
+                features: ["Browse crop listings", "Search by name or location", "Save unpaid requests"],
               },
             ].map(card => (
               <div key={card.title} className="rounded-2xl p-7 sm:p-9 text-white relative overflow-hidden" style={{ background: card.bg }}>
@@ -220,12 +212,12 @@ export const Home = () => {
       </section>
 
       {/* ── HOW IT WORKS ── */}
-      <section id="funding" className="py-16 sm:py-24 px-4 sm:px-6" style={{ background: "#f9fafb" }}>
+      <section id="contracts" className="py-16 sm:py-24 px-4 sm:px-6" style={{ background: "#f9fafb" }}>
         <div className="max-w-5xl mx-auto">
           <div className="text-center mb-12">
             <span className="inline-block text-xs font-semibold uppercase tracking-widest px-3 py-1 rounded-full mb-4" style={{ background: "#dcfce7", color: "#166534" }}>How it works</span>
             <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-3">Contract cultivation</h2>
-            <p className="text-base sm:text-lg text-gray-500 max-w-2xl mx-auto">Partner with trusted companies who provide funding and buy your harvest at guaranteed market prices.</p>
+            <p className="text-base sm:text-lg text-gray-500 max-w-2xl mx-auto">Explore the current contract application and agreement process.</p>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8">
             {HOW_IT_WORKS.map(({ step, emoji, title, desc }, i) => (
@@ -273,32 +265,6 @@ export const Home = () => {
         </div>
       </section>
 
-      {/* ── TESTIMONIALS ── */}
-      <section className="py-16 sm:py-24 px-4 sm:px-6" style={{ background: "linear-gradient(135deg, #052e16, #14532d)" }}>
-        <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-12">
-            <span className="inline-block text-xs font-semibold uppercase tracking-widest px-3 py-1 rounded-full mb-4" style={{ background: "rgba(74,222,128,0.15)", color: "#4ade80", border: "1px solid rgba(74,222,128,0.3)" }}>Testimonials</span>
-            <h2 className="text-3xl sm:text-4xl font-bold mb-3" style={{ color: "#EAF3DE" }}>Trusted by thousands</h2>
-            <p className="text-base" style={{ color: "#9FE1CB" }}>Real stories from farmers, companies, and buyers across India</p>
-          </div>
-          <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-5">
-            {TESTIMONIALS.map(t => (
-              <div key={t.name} className="rounded-2xl p-6 hover:-translate-y-1 transition-transform" style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.12)" }}>
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold" style={{ background: "rgba(74,222,128,0.2)", color: "#4ade80", border: "1px solid rgba(74,222,128,0.3)" }}>{t.avatar}</div>
-                  <div>
-                    <div className="text-sm font-semibold" style={{ color: "#EAF3DE" }}>{t.name}</div>
-                    <div className="text-xs" style={{ color: "#9FE1CB" }}>{t.role}</div>
-                  </div>
-                </div>
-                <div className="text-2xl mb-2" style={{ color: "#4ade80" }}>"</div>
-                <p className="text-sm leading-relaxed" style={{ color: "#9FE1CB" }}>{t.text}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* ── CTA ── */}
       <section className="py-16 sm:py-24 px-4 sm:px-6 bg-white">
         <div className="max-w-3xl mx-auto">
@@ -307,7 +273,7 @@ export const Home = () => {
             <div className="text-4xl mb-4">🚀</div>
             <h2 className="text-2xl sm:text-3xl font-bold mb-4" style={{ color: "#EAF3DE" }}>Ready to transform your agricultural business?</h2>
             <p className="text-sm sm:text-base leading-relaxed mb-8" style={{ color: "#9FE1CB" }}>
-              Join thousands of farmers, companies, and buyers who are already benefiting from direct connections.
+              Create an account to explore crop listings and contract opportunities.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Link to="/register">
@@ -335,7 +301,7 @@ export const Home = () => {
                 <span className="text-lg font-semibold" style={{ color: "#EAF3DE" }}>AgriHub</span>
               </div>
               <p className="text-sm leading-relaxed mb-5 max-w-xs" style={{ color: "#9FE1CB" }}>
-                Empowering farmers across India by connecting them with funding partners and direct buyers. Building a sustainable agricultural ecosystem.
+                A growing platform for crop listings and agricultural contract opportunities.
               </p>
               <div className="flex gap-3">
                 {["F", "T", "I", "L"].map((s, i) => (
@@ -349,7 +315,7 @@ export const Home = () => {
             <div>
               <p className="text-sm font-semibold mb-4" style={{ color: "#EAF3DE" }}>Quick links</p>
               <ul className="space-y-2.5">
-                {["Get funding", "Marketplace", "How it works", "Success stories", "Support", "About us"].map(l => (
+                {["Contracts", "Marketplace", "How it works", "Support", "About us"].map(l => (
                   <li key={l}><a href="#" className="text-sm transition-colors" style={{ color: "#9FE1CB" }}
                     onMouseEnter={e => e.target.style.color = "#EAF3DE"}
                     onMouseLeave={e => e.target.style.color = "#9FE1CB"}

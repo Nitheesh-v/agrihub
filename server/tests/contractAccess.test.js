@@ -7,8 +7,6 @@ const User = require("../models/User");
 const Contract = require("../models/Contract");
 
 process.env.JWT_SECRET = "test-secret-not-for-production";
-process.env.RAZORPAY_KEY_ID = "test-key";
-process.env.RAZORPAY_SECRET = "test-secret";
 
 const user = (role, name) => new User({ name, email: `${name}@example.com`, password: "hash", role, isVerified: true, verification: { status: "verified" } });
 const token = (account) => `Bearer ${jwt.sign({ id: account._id }, process.env.JWT_SECRET)}`;
@@ -146,5 +144,14 @@ test("the owning company and approved farmer can download the PDF", async (t) =>
     const response = await request(app).get(`/api/contracts/agreement/${contract.id}`).set("Authorization", token(account));
     assert.equal(response.status, 200);
     assert.match(response.headers["content-type"], /application\/pdf/);
+  }
+});
+
+test("even contract owners cannot mark or initiate payment while reconciliation is paused", async (t) => {
+  const { owner, contract } = setup(t);
+  const paths = ["complete", "pay-advance", "verify-payment", "pay-installment", "installment-order", "verify-installment", "stage/create", "stage/verify", "stage/pay", "final/pay", "final/create", "final/verify"];
+  for (const path of paths) {
+    const response = await request(app).post(`/api/contracts/${path}`).set("Authorization", token(owner)).send({ contractId: contract.id });
+    assert.equal(response.status, 503, path);
   }
 });

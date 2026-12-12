@@ -67,10 +67,14 @@ export default function FarmerDashboard() {
   const [contracts, setContracts] = useState([]);
   const { token, user } = useSelector((s) => s.auth);
 
-  useEffect(() => { if (token) fetchContracts(); }, [token]);
+  useEffect(() => {
+    let active = true;
+    if (token) getFarmerContracts(token).then(({ data }) => { if (active) setContracts(data); }).catch(console.error);
+    return () => { active = false; };
+  }, [token]);
   const fetchContracts = async () => {
     try { const { data } = await getFarmerContracts(token); setContracts(data); }
-    catch (e) { console.error(e); }
+    catch (error) { console.error(error); }
   };
 
   const approved = contracts.filter((c) =>
@@ -86,20 +90,10 @@ const totalEarned = approved.reduce((a, c) => {
 }, 0);
  const stats = [
   { label:"Active contracts", value: approved.length, cls:"green", icon:"📋" },
-  { label:"Earned income", value:`₹${totalEarned.toLocaleString()}`, cls:"teal", icon:"💸" },
-  { label:"Advance received", value:`₹${totalAdvance.toLocaleString()}`, cls:"amber", icon:"💰" },
+  { label:"Recorded income", value:`₹${totalEarned.toLocaleString()}`, cls:"teal", icon:"💸" },
+  { label:"Recorded advance", value:`₹${totalAdvance.toLocaleString()}`, cls:"amber", icon:"💰" },
   { label:"Remaining payment", value:`₹${totalRemaining.toLocaleString()}`, cls:"blue", icon:"⏳" },
 ];
-
-  const getMyStagePayments = (contract) => {
-  return contract.paymentSchedule?.map((s) => ({
-    stage: s.stage,
-    amount: s.amount,
-    status: s.status,
-  })) || [];
-
-  
-};
 
 const handleReady = async (contractId) => {
   try {
@@ -119,6 +113,7 @@ const handleReady = async (contractId) => {
   return (
     <div className="fd">
       <style>{S}</style>
+      <div role="status" style={{ marginBottom: 16, padding: "10px 14px", borderRadius: 10, background: "#fffbeb", border: "1px solid #fde68a", color: "#92400e", fontSize: ".82rem" }}>Contract payments are paused. Previous payment figures and statuses are unverified and require reconciliation.</div>
 
       {/* Welcome banner */}
       <div className="fd-banner">
@@ -220,7 +215,7 @@ const handleReady = async (contractId) => {
       }}>
         <span style={{ textTransform: "capitalize" }}>{s.stage}</span>
         <span>
-          ₹{s.amount} — {s.status === "paid" ? "✅ Paid" : "⏳ Pending"}
+          ₹{s.amount} — {s.status === "paid" ? "Recorded paid (unverified)" : "Pending"}
         </span>
       </div>
       

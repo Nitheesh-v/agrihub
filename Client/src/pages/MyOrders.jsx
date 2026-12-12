@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getMyOrders } from "@/services/orderService";
 import { useSelector } from "react-redux";
+import { useLocation } from "react-router-dom";
 
 const statusConfig = {
   delivered: { cls: "bg-emerald-100 text-emerald-800 border-emerald-200", bar: "#166534" },
@@ -11,20 +12,31 @@ const statusConfig = {
 
 export default function MyOrders() {
   const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const { token } = useSelector((s) => s.auth);
+  const { state } = useLocation();
 
-  useEffect(() => { fetchOrders(); }, []);
-  const fetchOrders = async () => { 
-    try
-     {
-       const res = await getMyOrders(token);
-       
-        setOrders(res.data);
+  const fetchOrders = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const { data } = await getMyOrders(token);
+      setOrders(data);
+    } catch {
+      setError("Unable to load your requests. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
+  useEffect(() => { fetchOrders(); }, [fetchOrders]);
 
-       } catch (e) 
-       { 
-        console.error(e);
-       } };
+  if (loading || error) return (
+    <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-6 text-green-900">
+      <p role={error ? "alert" : "status"}>{error || "Loading your requests…"}</p>
+      {error && <button className="rounded-lg bg-green-800 px-4 py-2 text-white" onClick={fetchOrders}>Try again</button>}
+    </div>
+  );
 
   if (orders.length === 0) return (
     <div className="min-h-screen flex items-center justify-center p-6" style={{ background: "linear-gradient(135deg,#f0fdf4,#fefce8)" }}>
@@ -33,7 +45,7 @@ export default function MyOrders() {
           <svg viewBox="0 0 24 24" className="w-12 h-12 text-green-400" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
         </div>
         <p className="text-xl font-bold text-green-900 mb-2">No orders yet</p>
-        <p className="text-green-500 text-sm">Your orders will show up here after purchase</p>
+        <p className="text-green-500 text-sm">Saved requests will appear here.</p>
       </div>
     </div>
   );
@@ -52,6 +64,8 @@ export default function MyOrders() {
           </div>
         </div>
 
+        {state?.submitted && <div role="status" className="mb-4 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-900">Request saved. No payment was taken, no stock was reserved, and the farmer has not been notified.</div>}
+        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Previous payment statuses may be inaccurate and require manual reconciliation.</div>
         <div className="space-y-4">
           {orders.map((order, i) => {
             const cfg = statusConfig[order.status] || statusConfig.pending;
@@ -67,7 +81,7 @@ export default function MyOrders() {
                     <div className="text-right flex items-center gap-3">
                       <p className="text-xs text-gray-400">{new Date(order.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
                       <span className={`text-xs font-bold px-3 py-1.5 rounded-full border ${cfg.cls}`}>
-                        {order.status?.charAt(0).toUpperCase() + order.status?.slice(1)}
+                        {order.status === "pending" ? "Unpaid request" : `${order.status} · unverified`}
                       </span>
                     </div>
                   </div>
@@ -81,7 +95,7 @@ export default function MyOrders() {
                           </div>
                           <div>
                            <p className="text-sm font-semibold text-gray-800">
-  {item.crop?.name || "Unknown Crop"}
+  {item.name || item.crop?.name || "Unknown Crop"}
 </p>
                             <p className="text-xs text-gray-400">Qty: {item.quantity} · ₹{item.price} each</p>
                           </div>

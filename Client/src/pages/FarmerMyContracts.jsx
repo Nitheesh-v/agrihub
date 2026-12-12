@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { downloadAgreement, getFarmerContracts, signAgreement } from "@/services/contractService";
 import { useSelector } from "react-redux";
 
@@ -71,11 +71,11 @@ export default function FarmerMyContracts() {
   const [signing, setSigning] = useState(null);
   const { token, user } = useSelector((s) => s.auth);
 
-  useEffect(() => { fetchContracts(); }, []);
-  const fetchContracts = async () => {
+  const fetchContracts = useCallback(async () => {
     try { const { data } = await getFarmerContracts(token); setContracts(data); }
     catch (e) { console.error(e); }
-  };
+  }, [token]);
+  useEffect(() => { if (token) fetchContracts(); }, [token, fetchContracts]);
 
   const handleSign = async (id) => {
     setSigning(id);
@@ -109,6 +109,7 @@ export default function FarmerMyContracts() {
   return (
     <div className="fmc">
       <style>{S}</style>
+      <div role="status" style={{ marginBottom: 16, padding: "10px 14px", borderRadius: 10, background: "#fffbeb", border: "1px solid #fde68a", color: "#92400e", fontSize: ".82rem" }}>Contract payments are paused. Previous payment figures and statuses are unverified and require reconciliation.</div>
 
       <div className="fmc-header">
         <div className="fmc-eyebrow">My Applications</div>
