@@ -7,10 +7,10 @@ The Mongoose schemas declare indexes for the queries used by the application:
 | Users | `email` (unique, existing) | Account identity; see note below |
 | Crops | `farmer`; `isContractCrop` | Farmer listings and marketplace filter |
 | Contracts | `company`; `status`; `applicants.farmer` | Company dashboard, open contracts and a farmer's applications |
-| Orders | `user, createdAt` (descending date); `requestKey` (unique sparse, existing) | Buyer history and request retries |
+| Orders | `user, createdAt` and `items.farmer, createdAt` (descending date); `requestKey` (unique sparse, existing) | Buyer history, farmer inbox and request retries |
 | Demo payments | `targetKey` (unique), gateway order/payment IDs (unique sparse; existing) | Test checkout idempotency and verification |
 
-The new lookup indexes are **not unique**. The existing unique indexes are unchanged. The `applicants.farmer` index is a MongoDB multikey index. These indexes add storage and write overhead; fields such as the boolean crop filter or contract status can have low selectivity. Use `explain("executionStats")` against representative production data to verify their benefit. Marketplace search currently filters in the browser; these indexes do not accelerate that text search. The case-insensitive regex used by login may not benefit efficiently from the existing email index; normalizing legacy emails and safely migrating identity constraints is a separate task.
+The new lookup indexes are **not unique**. The existing unique indexes are unchanged. The `applicants.farmer` and `items.farmer` indexes are MongoDB multikey indexes. These indexes add storage and write overhead; fields such as the boolean crop filter or contract status can have low selectivity. Use `explain("executionStats")` against representative production data to verify their benefit. Marketplace search currently filters in the browser; these indexes do not accelerate that text search. The case-insensitive regex used by login may not benefit efficiently from the existing email index; normalizing legacy emails and safely migrating identity constraints is a separate task.
 
 ## Create or verify indexes
 

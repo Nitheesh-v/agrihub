@@ -11,6 +11,13 @@ const cropSchema = new mongoose.Schema(
     quantity: Number,
     location: String,
     image: String,
+    // Holds are temporary and are never accepted from the frontend.
+    reservations: [{
+      _id: false,
+      order: { type: mongoose.Schema.Types.ObjectId, ref: "Order", required: true },
+      quantity: { type: Number, required: true },
+      expiresAt: { type: Date, required: true },
+    }],
 
     // 🚨 IMPORTANT
     isContractCrop: {

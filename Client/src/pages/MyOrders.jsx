@@ -19,6 +19,7 @@ export default function MyOrders() {
   const [demoEnabled, setDemoEnabled] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState("");
   const [paying, setPaying] = useState(null);
+  const [now, setNow] = useState(() => Date.now());
   const { token } = useSelector((s) => s.auth);
   const { state } = useLocation();
 
@@ -35,6 +36,10 @@ export default function MyOrders() {
     }
   }, [token]);
   useEffect(() => { fetchOrders(); }, [fetchOrders]);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 10000);
+    return () => window.clearInterval(timer);
+  }, []);
   useEffect(() => { getDemoStatus(token).then(({ data }) => setDemoEnabled(data.enabled)).catch(() => setDemoEnabled(false)); }, [token]);
 
   const handleDemo = async (orderId) => {
@@ -82,12 +87,14 @@ export default function MyOrders() {
           </div>
         </div>
 
-        {state?.submitted && <div role="status" className="mb-4 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-900">Request saved. No payment was taken, no stock was reserved, and the farmer has not been notified.</div>}
-        <div className="mb-4 rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-900">{demoEnabled ? "Razorpay Test Mode only. No real money is transferred." : "Demo checkout is not configured."} Stock is not reserved and farmers are not notified. Previous payment records remain unverified.</div>
+        {state?.submitted && <div role="status" className="mb-4 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-900">Request saved. Check the hold status below. No payment was taken and the request appears in the farmer’s inbox.</div>}
+        <div className="mb-4 rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-900">{demoEnabled ? "Razorpay Test Mode only. No real money is transferred." : "Demo checkout is not configured."} Holds expire after 15 minutes, even after a test payment. Requests appear in the farmer’s inbox; previous payment records remain unverified.</div>
         {paymentMessage && <p role="status" className="mb-4 rounded-xl bg-white p-4 text-sm text-green-900">{paymentMessage}</p>}
         <div className="space-y-4">
           {orders.map((order, i) => {
             const cfg = statusConfig[order.status] || statusConfig.pending;
+            const expiresAt = order.reservationExpiresAt && new Date(order.reservationExpiresAt);
+            const held = expiresAt && expiresAt.getTime() > now;
             return (
               <div key={order._id} className={`bg-white rounded-2xl shadow-sm border border-green-100 overflow-hidden ani-fadeup stagger-${Math.min(i + 1, 5)} hover:shadow-md transition-shadow`}>
                 <div className="h-1.5" style={{ background: `linear-gradient(90deg,${cfg.bar},#86efac)` }} />
@@ -128,10 +135,15 @@ export default function MyOrders() {
                     <span className="text-sm font-bold text-white">Total</span>
                     <span className="text-lg font-black text-white">₹{order.totalAmount}</span>
                   </div>
+                  <p className="mt-3 text-sm text-gray-600" role="status">
+                    {!expiresAt ? "Older request: stock was not reserved." : held
+                      ? `Stock held until ${expiresAt.toLocaleString("en-IN")}.`
+                      : "Stock hold expired; availability is no longer guaranteed."}
+                  </p>
                   {order.status === "pending" && demoEnabled && (
                     <button type="button" disabled={Boolean(paying)} onClick={() => handleDemo(order._id)}
                       className="mt-3 w-full rounded-xl bg-violet-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:opacity-60">
-                      {paying === order._id ? "Processing test payment…" : hasPendingDemoVerification({ kind: "marketplace", orderId: order._id }) ? "Retry demo verification" : "Pay with Razorpay Test Mode"}
+                      {paying === order._id ? "Processing test payment…" : hasPendingDemoVerification({ kind: "marketplace", orderId: order._id }) ? "Retry demo verification" : expiresAt && !held ? "Check previous test payment" : "Pay with Razorpay Test Mode"}
                     </button>
                   )}
                 </div>

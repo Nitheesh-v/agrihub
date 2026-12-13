@@ -16,5 +16,6 @@ const client = () => {
 
 exports.getDemoConfig = getDemoConfig;
 exports.createOrder = (options) => client().orders.create(options);
+exports.findOrdersByReceipt = (receipt) => client().orders.all({ receipt, count: 100 });
 exports.fetchPayment = (id) => client().payments.fetch(id);
 exports.listOrderPayments = (orderId) => client().orders.fetchPayments(orderId);

@@ -15,7 +15,7 @@ test("indexes cover current marketplace, contract and order history queries", ()
   for (const [model, fields] of [
     [Crop, { isContractCrop: 1 }], [Crop, { farmer: 1 }],
     [Contract, { company: 1 }], [Contract, { status: 1 }],
-    [Contract, { "applicants.farmer": 1 }], [Order, { user: 1, createdAt: -1 }],
+    [Contract, { "applicants.farmer": 1 }], [Order, { user: 1, createdAt: -1 }], [Order, { "items.farmer": 1, createdAt: -1 }],
   ]) {
     const entry = index(model, fields);
     assert.ok(entry, `${model.modelName}: ${JSON.stringify(fields)}`);

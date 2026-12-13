@@ -1,7 +1,7 @@
 import { createElement, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { ArrowRight, Building2, ClipboardList, FilePlus2, LayoutDashboard, LogOut, Menu, PackagePlus, ShoppingBasket, ShoppingCart, Sprout, UsersRound, Wheat, X } from "lucide-react";
+import { ArrowRight, Building2, ClipboardList, FilePlus2, LayoutDashboard, LogOut, Menu, Inbox, PackagePlus, ShoppingBasket, ShoppingCart, Sprout, UsersRound, Wheat, X } from "lucide-react";
 import { logout } from "@/redux/slices/authSlice";
 import { clearCart } from "@/redux/slices/cartSlice";
 import Brand from "./Brand";
@@ -10,6 +10,7 @@ import "./portal.css";
 const portals = {
   farmer: { title: "Farmer workspace", label: "Farmer", icon: Sprout, welcome: "Cultivate what’s next.", links: [
     { to: "/farmer/dashboard", label: "Overview", icon: LayoutDashboard },
+    { to: "/farmer/requests", label: "Buyer requests", icon: Inbox },
     { to: "/farmer/contracts", label: "Explore contracts", icon: ClipboardList },
     { to: "/farmer/my-contracts", label: "My contracts", icon: Wheat },
     { to: "/farmer/add-crop", label: "List a crop", icon: PackagePlus },

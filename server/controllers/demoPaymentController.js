@@ -29,7 +29,7 @@ const resolveTarget = async (user, body) => {
     if (order.status !== "pending") throw error(409, "This request is not awaiting demo payment.");
     const amountPaise = paise(order.totalAmount);
     if (!amountPaise || amountPaise < 100) throw error(409, "The order amount is not valid for demo checkout.");
-    return { kind, payer: user._id, order: order._id, targetKey: `order:${order._id}`, amountPaise };
+    return { kind, payer: user._id, order: order._id, targetKey: `order:${order._id}`, amountPaise, reservationExpiresAt: order.reservationExpiresAt };
   }
   if (!["contract-stage", "contract-final"].includes(kind) || user.role !== "company" || !validId(contractId)) {
     throw error(400, "A valid company contract is required.");
@@ -65,47 +65,91 @@ const publicCheckout = (record, keyId) => ({
   amount: record.amountPaise, currency: "INR", keyId, mode: "test",
 });
 
+// The key is derived only from the authenticated role and validated identifiers.
+const targetKeyFor = (user, { kind, orderId, contractId, stageId }) => {
+  if (kind === "marketplace" && user.role === "buyer" && validId(orderId)) return `order:${orderId.toLowerCase()}`;
+  if (kind === "contract-stage" && user.role === "company" && validId(contractId) && validId(stageId)) return `stage:${contractId.toLowerCase()}:${stageId.toLowerCase()}`;
+  if (kind === "contract-final" && user.role === "company" && validId(contractId)) return `final:${contractId.toLowerCase()}`;
+  throw error(400, "A valid demo payment target is required.");
+};
+
+// Never create a replacement gateway order when an earlier outcome is unknown.
+const recoverCheckout = async (record) => {
+  const lastUpdate = new Date(record.updatedAt || record.createdAt).getTime();
+  if (!Number.isFinite(lastUpdate) || Date.now() - lastUpdate < 120000) {
+    throw error(409, "A demo checkout is being prepared. Please retry in a few minutes.");
+  }
+  let result;
+  const receipt = `demo_${record._id}`;
+  try { result = await gateway.findOrdersByReceipt(receipt); }
+  catch { throw error(502, "Unable to check the earlier test checkout. Retry later; do not pay again."); }
+  if (!Array.isArray(result.items) || result.items.length >= 100 || (Number.isFinite(result.count) && result.count > result.items.length)) {
+    throw error(502, "Unable to check the earlier test checkout completely. Retry later; do not pay again.");
+  }
+  const matches = result.items.filter((order) => order.receipt === receipt);
+  if (matches.length !== 1 || !matches[0].id || matches[0].amount !== record.amountPaise || matches[0].currency !== "INR") {
+    throw error(409, "The earlier test checkout needs manual review. Do not create another payment.");
+  }
+  const recovered = await DemoPayment.findOneAndUpdate({ _id: record._id, status: { $in: ["creating", "failed"] } },
+    { $set: { status: "ready", gatewayOrderId: matches[0].id } }, { new: true });
+  if (recovered) return recovered;
+  const latest = await DemoPayment.findOne({ _id: record._id, payer: record.payer });
+  if (latest?.status === "ready" && latest.gatewayOrderId === matches[0].id) return latest;
+  throw error(409, "The earlier test checkout needs review. Do not pay again.");
+};
+
+const reconcileCapture = async (record) => {
+  let result;
+  try { result = await gateway.listOrderPayments(record.gatewayOrderId); }
+  catch { throw error(502, "Unable to check the existing test checkout. Retry later; do not pay again."); }
+  if (!Array.isArray(result.items)) throw error(502, "Unable to check the existing test checkout. Retry later; do not pay again.");
+  const captured = result.items.filter((payment) => payment.status === "captured");
+  if (captured.length) {
+    const payment = captured[0];
+    if (captured.length !== 1 || !payment.id || payment.order_id !== record.gatewayOrderId || payment.amount !== record.amountPaise || payment.currency !== "INR") {
+      throw error(409, "The existing test checkout needs review. Do not pay again.");
+    }
+    await recordCapture(record, payment.id);
+    return true;
+  }
+  if (result.items.some((payment) => payment.status === "authorized")) {
+    throw error(409, "The test payment is awaiting capture. Retry later; do not pay again.");
+  }
+  return false;
+};
+
 exports.createDemoOrder = async (req, res) => {
   // 1. Read the requested demo target; payment amounts supplied by the frontend are ignored.
   const config = gateway.getDemoConfig();
   if (!config.enabled) return res.status(503).json({ message: "Enable Razorpay test mode with test keys to use demo payments." });
   try {
     // 2. Verify ownership and build a test-only gateway order from database amounts.
-    const target = await resolveTarget(req.user, req.body || {});
-    let record = await DemoPayment.findOne({ targetKey: target.targetKey });
+    const body = req.body || {};
+    const targetKey = targetKeyFor(req.user, body);
+    let record = await DemoPayment.findOne({ targetKey });
     if (record && !same(record.payer, req.user._id)) throw error(404, "Payment not found.");
-    if (record?.status === "verified") throw error(409, "This demo payment has already been verified.");
+    if (record?.status === "verified") return res.json({ reconciled: true, mode: "test" });
+    if (record && ["creating", "failed"].includes(record.status)) record = await recoverCheckout(record);
+    // Reconcile before checking whether the target is still pending: the first
+    // attempt may have updated the order but failed before updating the ledger.
+    if (record?.status === "ready" && await reconcileCapture(record)) {
+      return res.json({ reconciled: true, mode: "test" });
+    }
+    const target = await resolveTarget(req.user, body);
     if (record?.status === "ready") {
       if (record.amountPaise !== target.amountPaise) throw error(409, "The amount changed; this demo checkout needs review.");
-      // Reconcile a captured test payment if the browser never received the callback.
-      let result;
-      try { result = await gateway.listOrderPayments(record.gatewayOrderId); }
-      catch { throw error(502, "Unable to check the existing test checkout. Retry later; do not pay again."); }
-      if (!Array.isArray(result.items)) throw error(502, "Unable to check the existing test checkout. Retry later; do not pay again.");
-      const captured = result.items.filter((payment) => payment.status === "captured");
-      if (captured.length) {
-        const payment = captured[0];
-        if (captured.length !== 1 || !payment.id || payment.order_id !== record.gatewayOrderId || payment.amount !== record.amountPaise || payment.currency !== "INR") {
-          throw error(409, "The existing test checkout needs review. Do not pay again.");
-        }
-        await recordCapture(record, payment.id);
-        return res.json({ reconciled: true, mode: "test" });
-      }
-      if (result.items.some((payment) => payment.status === "authorized")) {
-        throw error(409, "The test payment is awaiting capture. Retry later; do not pay again.");
+      if (target.reservationExpiresAt && target.reservationExpiresAt <= new Date()) {
+        throw error(409, "The stock hold expired. Create a new request before starting another test checkout.");
       }
       return res.json(publicCheckout(record, config.keyId));
     }
-    if (record?.status === "creating") throw error(409, "A demo checkout is already being prepared. Please retry shortly.");
-    if (record?.status === "failed") {
-      record = await DemoPayment.findOneAndUpdate({ _id: record._id, status: "failed", amountPaise: target.amountPaise }, { $set: { status: "creating" } }, { new: true });
-      if (!record) throw error(409, "This demo checkout needs review.");
-    } else if (!record) {
-      try { record = await DemoPayment.create(target); }
-      catch (err) {
-        if (err.code === 11000) throw error(409, "A demo checkout is already being prepared. Please retry shortly.");
-        throw err;
-      }
+    if (target.reservationExpiresAt && target.reservationExpiresAt <= new Date()) {
+      throw error(409, "The stock hold expired. Create a new request before starting a test checkout.");
+    }
+    try { record = await DemoPayment.create(target); }
+    catch (err) {
+      if (err.code === 11000) throw error(409, "A demo checkout is already being prepared. Please retry shortly.");
+      throw err;
     }
     try {
       const order = await gateway.createOrder({ amount: record.amountPaise, currency: "INR", receipt: `demo_${record._id}` });
@@ -116,7 +160,7 @@ exports.createDemoOrder = async (req, res) => {
     } catch (err) {
       record.status = "failed";
       await record.save();
-      throw error(502, "Unable to prepare the Razorpay test checkout. Please retry.");
+      throw error(502, "Test checkout outcome is uncertain. Retry later to check it; do not pay again.");
     }
     // 3. Return only the public test key and gateway order information.
     return res.status(201).json(publicCheckout(record, config.keyId));

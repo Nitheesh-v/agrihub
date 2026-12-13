@@ -1,0 +1,28 @@
+.request-page { max-width: 920px; }
+.request-intro { display: flex; align-items: flex-start; gap: 15px; padding: 20px; border: 1px solid #dfd6c5; border-radius: 14px; background: #f3ecde; }
+.request-intro-icon { display: grid; place-items: center; flex: 0 0 44px; height: 44px; border-radius: 12px; background: #1f3d2b; color: #e8dcc4; }
+.request-intro strong { font-size: 14px; }
+.request-intro p { max-width: 660px; margin: 5px 0 0; color: #58695a; font-size: 12px; line-height: 1.6; }
+.request-state, .request-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 280px; margin-top: 20px; padding: 32px; border: 1px solid #e5e9df; border-radius: 16px; background: #fff; text-align: center; color: #68796a; font-size: 13px; }
+.request-empty > span { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; color: #7040d4; background: #f0ebff; }
+.request-empty h2 { margin: 6px 0 0; font: 400 25px Georgia, serif; color: #1f3d2b; }
+.request-empty p { max-width: 340px; margin: 0 0 8px; line-height: 1.6; }
+.request-list { display: grid; gap: 12px; margin-top: 32px; }
+.request-list-title { display: flex; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 5px; }
+.request-list-title h2 { margin: 5px 0 0; font: 400 25px Georgia, serif; }
+.request-list-title > span, .request-history-note { color: #728174; font-size: 11px; }
+.request-card { overflow: hidden; border: 1px solid #e2e8df; border-radius: 15px; background: white; box-shadow: 0 6px 22px #1f3d2b08; }
+.request-card-head, .request-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 17px 20px; }
+.request-card-head p { margin: 5px 0 0; color: #758278; font-size: 12px; }
+.request-status { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; padding: 6px 9px; border-radius: 30px; font-size: 11px; font-weight: 700; }
+.request-status.is-held { color: #4c2d97; background: #f0eafd; }
+.request-status.is-expired { color: #68766a; background: #eef1ec; }
+.request-items { padding: 0 20px; }
+.request-item { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-top: 1px solid #edf0ea; }
+.request-item-icon { display: grid; place-items: center; flex: 0 0 38px; height: 38px; border-radius: 10px; color: #526f50; background: #eef3e9; }
+.request-item strong, .request-item small { display: block; }
+.request-item strong, .request-item b { font-size: 13px; }
+.request-item small { margin-top: 4px; color: #7e8b7f; font-size: 11px; }
+.request-item b { margin-left: auto; }
+.request-card-footer { background: #f8f9f5; color: #6c7b6d; font-size: 11px; }
+@media (max-width: 560px) { .request-page .farmer-page-heading { align-items: flex-start; flex-direction: column; } .request-card-head, .request-card-footer { align-items: flex-start; flex-wrap: wrap; } }

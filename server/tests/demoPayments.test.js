@@ -216,3 +216,102 @@ test("a captured test payment can be reconciled after the browser loses its call
   assert.equal(response.body.reconciled, true);
   assert.equal(apply.mock.calls[0].arguments[1].$set.status, "demo_paid");
 });
+
+test("expired holds block new test checkout, but captured payments remain reconcilable", async (t) => {
+  setup(t);
+  const order = testOrder();
+  order.reservationExpiresAt = new Date(Date.now() - 1000);
+  t.mock.method(Order, "findOne", async () => order);
+  const lookup = t.mock.method(DemoPayment, "findOne", async () => null);
+  const createGateway = t.mock.method(gateway, "createOrder", async () => { throw new Error("must not create a checkout"); });
+  const expired = await post("/demo/create", buyer, { kind: "marketplace", orderId: order.id });
+  assert.equal(expired.status, 409);
+  assert.match(expired.body.message, /expired/);
+  assert.equal(createGateway.mock.calls.length, 0);
+  const record = receipt({ order: order._id, targetKey: `order:${order.id}` });
+  lookup.mock.mockImplementation(async () => record);
+  t.mock.method(gateway, "listOrderPayments", async () => ({ items: [{ id: "pay_test123", order_id: record.gatewayOrderId, amount: record.amountPaise, currency: "INR", status: "captured" }] }));
+  t.mock.method(Order, "findOneAndUpdate", async () => order);
+  t.mock.method(DemoPayment, "updateOne", async () => ({ matchedCount: 1 }));
+  const reconciled = await post("/demo/create", buyer, { kind: "marketplace", orderId: order.id });
+  assert.equal(reconciled.status, 200);
+  assert.equal(reconciled.body.reconciled, true);
+});
+
+test("uncertain checkout recovery reuses the exact provider receipt without creating a second order", async (t) => {
+  setup(t);
+  const order = testOrder();
+  const pending = receipt({ order: order._id, targetKey: `order:${order.id}`, gatewayOrderId: undefined, status: "failed", updatedAt: new Date(Date.now() - 180000) });
+  const ready = receipt({ _id: pending._id, order: order._id, targetKey: pending.targetKey });
+  t.mock.method(DemoPayment, "findOne", async () => pending);
+  t.mock.method(Order, "findOne", async () => order);
+  const find = t.mock.method(gateway, "findOrdersByReceipt", async (receiptId) => ({ items: [{ id: ready.gatewayOrderId, receipt: receiptId, amount: ready.amountPaise, currency: "INR" }] }));
+  t.mock.method(DemoPayment, "findOneAndUpdate", async () => ready);
+  t.mock.method(gateway, "listOrderPayments", async () => ({ items: [] }));
+  const create = t.mock.method(gateway, "createOrder", async () => { throw new Error("must not create another"); });
+  const result = await post("/demo/create", buyer, { kind: "marketplace", orderId: order.id });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.gatewayOrderId, ready.gatewayOrderId);
+  assert.equal(find.mock.calls[0].arguments[0], `demo_${pending.id}`);
+  assert.equal(create.mock.calls.length, 0);
+});
+
+test("ambiguous checkout results fail closed and recent creation is not raced", async (t) => {
+  setup(t);
+  const order = testOrder();
+  const record = receipt({ order: order._id, targetKey: `order:${order.id}`, gatewayOrderId: undefined, status: "creating", updatedAt: new Date() });
+  t.mock.method(DemoPayment, "findOne", async () => record);
+  const lookup = t.mock.method(gateway, "findOrdersByReceipt", async () => ({ items: [] }));
+  const create = t.mock.method(gateway, "createOrder", async () => { throw new Error("must not create another"); });
+  assert.equal((await post("/demo/create", buyer, { kind: "marketplace", orderId: order.id })).status, 409);
+  assert.equal(lookup.mock.calls.length, 0);
+  record.updatedAt = new Date(Date.now() - 180000);
+  const result = await post("/demo/create", buyer, { kind: "marketplace", orderId: order.id });
+  assert.equal(result.status, 409);
+  assert.match(result.body.message, /manual review/);
+  assert.equal(create.mock.calls.length, 0);
+  lookup.mock.mockImplementation(async () => ({ items: [{ id: "wrong", receipt: `demo_${record.id}`, currency: "INR", amount: 1 }] }));
+  assert.equal((await post("/demo/create", buyer, { kind: "marketplace", orderId: order.id })).status, 409);
+});
+
+test("already applied or verified payment is recoverable without a second checkout", async (t) => {
+  setup(t);
+  const order = testOrder();
+  order.status = "demo_paid";
+  const record = receipt({ order: order._id, targetKey: `order:${order.id}` });
+  const find = t.mock.method(DemoPayment, "findOne", async () => record);
+  t.mock.method(gateway, "listOrderPayments", async () => ({ items: [{ id: "pay_test123", order_id: record.gatewayOrderId, amount: record.amountPaise, currency: "INR", status: "captured" }] }));
+  t.mock.method(Order, "findOneAndUpdate", async () => null);
+  t.mock.method(Order, "findOne", async () => order);
+  t.mock.method(DemoPayment, "updateOne", async () => ({ matchedCount: 1 }));
+  const result = await post("/demo/create", buyer, { kind: "marketplace", orderId: order.id });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.reconciled, true);
+  record.status = "verified";
+  assert.equal((await post("/demo/create", buyer, { kind: "marketplace", orderId: order.id })).body.reconciled, true);
+  record.payer = other._id;
+  assert.equal((await post("/demo/create", buyer, { kind: "marketplace", orderId: order.id })).status, 404);
+  assert.ok(find.mock.calls.length >= 3);
+});
+
+test("a lost gateway create response is not retried as a new provider order", async (t) => {
+  setup(t);
+  const order = testOrder();
+  t.mock.method(Order, "findOne", async () => order);
+  let record = null;
+  t.mock.method(DemoPayment, "findOne", async () => record);
+  t.mock.method(DemoPayment, "create", async (data) => {
+    record = new DemoPayment({ ...data, createdAt: new Date(), updatedAt: new Date() });
+    t.mock.method(record, "save", async () => record);
+    return record;
+  });
+  const create = t.mock.method(gateway, "createOrder", async () => { throw new Error("connection lost"); });
+  const check = t.mock.method(gateway, "findOrdersByReceipt", async () => ({ items: [] }));
+  const initial = await post("/demo/create", buyer, { kind: "marketplace", orderId: order.id });
+  assert.equal(initial.status, 502);
+  assert.equal(record.status, "failed");
+  const retry = await post("/demo/create", buyer, { kind: "marketplace", orderId: order.id });
+  assert.equal(retry.status, 409);
+  assert.equal(create.mock.calls.length, 1);
+  assert.equal(check.mock.calls.length, 0);
+});

@@ -156,7 +156,7 @@ export default function Cart() {
           </div>
 
           <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
-            <strong>Demo checkout only.</strong> First save your request, then use Razorpay Test Mode in My Orders if configured. No real money is transferred; stock is not reserved and the farmer is not notified.
+            <strong>Demo checkout only.</strong> First save your request, then use Razorpay Test Mode in My Orders if configured. No real money is transferred. Saving a request holds available stock for 15 minutes; the request appears in the farmer’s inbox.
           </div>
           {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
           <button

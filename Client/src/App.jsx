@@ -1,5 +1,4 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { useSelector } from "react-redux";
 
 // Pages
 import Login from "./pages/Login";
@@ -10,6 +9,7 @@ import { Home } from "./pages/Home";
 import FarmerDashboard from "./pages/FarmerDashboard";
 import FarmerContracts from "./pages/FarmerContracts";
 import FarmerMyContracts from "./pages/FarmerMyContracts";
+import FarmerRequests from "./pages/FarmerRequests";
 
 // Company
 import CompanyDashboard from "./pages/CompanyDashboard";
@@ -38,8 +38,6 @@ import ProtectedRoute from "./routes/ProtectedRoute";
 import AddCrop from "./pages/AddCrop";
 
 function App() {
-  const { user } = useSelector((state) => state.auth);
-
   return (
     <BrowserRouter>
       <Routes>
@@ -61,6 +59,7 @@ function App() {
             <Route path="dashboard" element={<FarmerDashboard />} />
             <Route path="contracts" element={<FarmerContracts />} />
             <Route path="my-contracts" element={<FarmerMyContracts />} />
+            <Route path="requests" element={<FarmerRequests />} />
              <Route path="add-crop" element={<AddCrop />} />
           </Route>
         </Route>

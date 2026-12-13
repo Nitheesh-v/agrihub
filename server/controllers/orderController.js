@@ -1,4 +1,4 @@
-const Crop = require("../models/Crop");
+const { reserveOrder } = require("../services/stockReservations");
 const Order = require("../models/Order");
 
 const requestIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -41,37 +41,22 @@ exports.createOrder = async (req, res) => {
     const existing = await Order.findOne({ requestKey });
     if (existing) return respondToExisting(res, existing, requestedItems);
 
-    const crops = await Crop.find({ _id: { $in: requestedItems.map((item) => item.crop) }, isContractCrop: false });
-    const cropById = new Map(crops.map((crop) => [String(crop._id), crop]));
-    let totalPaise = 0;
-    const pricedItems = [];
-    for (const item of requestedItems) {
-      const crop = cropById.get(item.crop);
-      if (!crop || !Number.isFinite(crop.quantity) || crop.quantity < item.quantity) {
-        return res.status(409).json({ message: "A crop is unavailable or the requested quantity exceeds its listing." });
-      }
-      const pricePaise = Math.round(crop.price * 100);
-      if (!Number.isFinite(crop.price) || crop.price <= 0 || !Number.isSafeInteger(pricePaise) || pricePaise < 1 ||
-          Math.abs(crop.price * 100 - pricePaise) > 0.000001 || !Number.isSafeInteger(totalPaise + pricePaise * item.quantity)) {
-        return res.status(409).json({ message: "A crop has an invalid price. Please contact the farmer." });
-      }
-      if (pricePaise !== Math.round(item.expectedPrice * 100)) {
-        return res.status(409).json({ message: "A crop price changed. Remove it from your cart and add it again to review the current price." });
-      }
-      totalPaise += pricePaise * item.quantity;
-      pricedItems.push({ crop: crop._id, name: crop.name, quantity: item.quantity, price: pricePaise / 100 });
-    }
-    const order = await Order.create({ user: req.user._id, items: pricedItems, totalAmount: totalPaise / 100, status: "pending", requestKey });
+    const order = await reserveOrder({ user: req.user._id, requestKey, requestedItems });
 
-    // 3. Confirm this is an unpaid request, not a completed purchase.
-    return res.status(201).json({ message: "Order request submitted; payment and availability are not confirmed.", order });
+    // 3. Confirm the temporary hold, not a real purchase or payment.
+    return res.status(201).json({ message: "Order request saved with a temporary stock hold; no payment was taken.", order });
   } catch (error) {
     // The unique request key makes simultaneous retries return the same order.
-    if (error.code === 11000) {
+    if (error.code === 11000 || error.status === 409) {
       try {
         const existing = await Order.findOne({ requestKey });
         if (existing) return respondToExisting(res, existing, requestedItems);
       } catch { /* Return a safe error below. */ }
+    }
+    if (error.status) return res.status(error.status).json({ message: error.message });
+    // Never fall back to non-transactional reservations on standalone MongoDB.
+    if (error.code === 20 || error.codeName === "IllegalOperation") {
+      return res.status(503).json({ message: "Stock reservations require a MongoDB replica set or sharded cluster." });
     }
     return res.status(500).json({ message: "Unable to submit the order request. Please retry." });
   }
@@ -87,5 +72,26 @@ exports.getOrders = async (req, res) => {
     return res.json(orders);
   } catch (error) {
     return res.status(500).json({ message: "Unable to load orders." });
+  }
+};
+
+// Farmers see only their own line items, never another farmer's items or buyer details.
+exports.getFarmerRequests = async (req, res) => {
+  try {
+    // 1. The authenticated farmer requests their recent marketplace activity.
+    // 2. Query by the farmer snapshot and filter every order to the farmer's items.
+    const orders = await Order.find({ "items.farmer": req.user._id })
+      .select("items status reservationExpiresAt createdAt")
+      .sort({ createdAt: -1, _id: -1 }).limit(50).lean();
+    const requests = orders.map((order) => ({
+      _id: order._id, createdAt: order.createdAt, status: order.status,
+      reservationExpiresAt: order.reservationExpiresAt,
+      items: order.items.filter((item) => String(item.farmer) === String(req.user._id))
+        .map(({ name, quantity, price }) => ({ name, quantity, price })),
+    })).filter((order) => order.items.length > 0);
+    // 3. Return a bounded inbox without buyer identities or unrelated line items.
+    return res.json(requests);
+  } catch {
+    return res.status(500).json({ message: "Unable to load marketplace requests." });
   }
 };
