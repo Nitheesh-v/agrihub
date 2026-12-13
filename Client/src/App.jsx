@@ -10,6 +10,7 @@ import FarmerDashboard from "./pages/FarmerDashboard";
 import FarmerContracts from "./pages/FarmerContracts";
 import FarmerMyContracts from "./pages/FarmerMyContracts";
 import FarmerRequests from "./pages/FarmerRequests";
+import FarmerCrops from "./pages/FarmerCrops";
 
 // Company
 import CompanyDashboard from "./pages/CompanyDashboard";
@@ -60,6 +61,7 @@ function App() {
             <Route path="contracts" element={<FarmerContracts />} />
             <Route path="my-contracts" element={<FarmerMyContracts />} />
             <Route path="requests" element={<FarmerRequests />} />
+            <Route path="crops" element={<FarmerCrops />} />
              <Route path="add-crop" element={<AddCrop />} />
           </Route>
         </Route>

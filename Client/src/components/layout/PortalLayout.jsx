@@ -11,6 +11,7 @@ const portals = {
   farmer: { title: "Farmer workspace", label: "Farmer", icon: Sprout, welcome: "Cultivate what’s next.", links: [
     { to: "/farmer/dashboard", label: "Overview", icon: LayoutDashboard },
     { to: "/farmer/requests", label: "Buyer requests", icon: Inbox },
+    { to: "/farmer/crops", label: "My crops", icon: Sprout },
     { to: "/farmer/contracts", label: "Explore contracts", icon: ClipboardList },
     { to: "/farmer/my-contracts", label: "My contracts", icon: Wheat },
     { to: "/farmer/add-crop", label: "List a crop", icon: PackagePlus },

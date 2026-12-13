@@ -14,3 +14,8 @@ export const getMyCrops = (token) =>
   API.get("/api/crops/my", {
     headers: { Authorization: `Bearer ${token}` },
   });
+export const updateCrop = (id, data, token) =>
+  API.put(`/api/crops/${id}`, data, { headers: { Authorization: `Bearer ${token}` } });
+
+export const deleteCrop = (id, token) =>
+  API.delete(`/api/crops/${id}`, { headers: { Authorization: `Bearer ${token}` } });

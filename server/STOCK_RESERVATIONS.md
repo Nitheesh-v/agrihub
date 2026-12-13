@@ -6,7 +6,7 @@ New marketplace requests hold the requested units for 15 minutes. An unexpired h
 
 - Configure `MONGO_URI` for a MongoDB **replica set or sharded cluster** (MongoDB 4.2 or newer), not a standalone server. Transactions must be supported. New requests fail closed if transactions are unavailable. Keep application server clocks synchronized.
 - Before deploying, back up the database. Pause marketplace order creation while all server instances are upgraded; older instances do not honor holds and must not run concurrently with the new version. The existing unique sparse `Order.requestKey` index is required and is created at startup; verify indexes as described in `INDEXES.md`.
-- Stock is the crop's listed `quantity`; internal `reservations` are not public. Expired entries are ignored immediately and pruned when a later request updates that crop. No worker or TTL deletion is required. Do not manually reduce a crop's quantity below active holds or bypass this logic with another writer.
+- Stock is the crop's listed `quantity`; internal `reservations` are not public. Expired entries are ignored immediately and pruned when a later request updates that crop. No worker or TTL deletion is required. Farmer listing edits cannot reduce the total below active holds, and removal is blocked until holds expire. Other writers must not bypass these safeguards.
 - This is not an inventory sale, fulfillment, push notification, or real payment system. It does not reconcile historical orders. Existing listings and requests need no migration, but older orders never held stock and do not appear in the farmer inbox.
 
 ## Integration test

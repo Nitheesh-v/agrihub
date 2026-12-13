@@ -1,0 +1,47 @@
+.farmer-contracts-page { max-width:1000px; }
+.farmer-contract-intro { display:flex; gap:14px; align-items:flex-start; padding:18px; border:1px solid #dfd6c5; border-radius:13px; background:#f3ecde; }
+.farmer-contract-intro svg { flex:none; color:#7040d4; }
+.farmer-contract-intro strong { font-size:13px; }
+.farmer-contract-intro p { margin:5px 0 0; color:#607163; font-size:12px; line-height:1.6; }
+.farmer-contract-toolbar { display:flex; align-items:end; flex-wrap:wrap; gap:15px; margin:30px 0 15px; }
+.farmer-contract-toolbar > div:first-child { margin-right:auto; }
+.farmer-contract-toolbar h2 { margin:5px 0; font:400 25px Georgia,serif; }
+.farmer-contract-toolbar p { margin:0; color:#78887b; font-size:11px; }
+.farmer-contract-search { display:flex; align-items:center; gap:8px; height:42px; padding:0 12px; border:1px solid #dce4d9; border-radius:8px; background:white; color:#819184; }
+.farmer-contract-search input { min-width:0; border:0; outline:0; background:transparent; color:#1f3d2b; font-size:12px; }
+.farmer-contract-search:focus-within { outline:3px solid #8b5cf640; }
+.farmer-contract-refresh { display:flex; align-items:center; gap:7px; min-height:42px; border:0; color:#7040d4; background:transparent; cursor:pointer; font-size:12px; font-weight:700; }
+.farmer-contract-filters { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
+.farmer-contract-filters button { padding:8px 12px; border:1px solid #dce4d9; border-radius:25px; background:white; color:#607163; cursor:pointer; font-size:11px; font-weight:700; }
+.farmer-contract-filters button.is-selected { border-color:#7040d4; background:#f0eafd; color:#5931aa; }
+.farmer-opportunity-list { display:grid; gap:14px; }
+.farmer-opportunity { padding:20px; border:1px solid #e3e9df; border-radius:15px; background:white; box-shadow:0 6px 22px #1f3d2b08; }
+.farmer-opportunity-head { display:flex; align-items:center; gap:13px; }
+.farmer-opportunity-icon { display:grid; place-items:center; flex:none; width:48px; height:48px; border-radius:13px; background:#f0eadf; color:#49674b; }
+.farmer-opportunity-head h3 { margin:4px 0; font:400 22px Georgia,serif; }
+.farmer-opportunity-head p { display:flex; align-items:center; flex-wrap:wrap; gap:4px; margin:0; color:#778579; font-size:12px; }
+.farmer-opportunity-status { margin-left:auto; padding:7px 11px; border-radius:30px; background:#edf3e9; color:#416d48; font-size:11px; font-weight:700; }
+.farmer-opportunity-status.is-applied { background:#f8efd7; color:#8b5c1a; }
+.farmer-opportunity-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:18px 0; }
+.farmer-opportunity-stats div { min-width:0; padding:12px; border-radius:9px; background:#f6f8f4; }
+.farmer-opportunity-stats span,.farmer-opportunity-stats strong { display:block; }
+.farmer-opportunity-stats span { color:#718275; font-size:9px; letter-spacing:.06em; font-weight:700; }
+.farmer-opportunity-stats strong { margin-top:5px; font-size:14px; overflow-wrap:anywhere; }
+.farmer-opportunity-details { margin-bottom:15px; }
+.farmer-opportunity-bottom { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; color:#78877b; font-size:11px; }
+@media(max-width:560px) { .farmer-contracts-page .farmer-page-heading { align-items:flex-start; flex-direction:column; } .farmer-contract-search { flex:1 1 100%; } .farmer-opportunity-head { flex-wrap:wrap; } .farmer-opportunity-status { margin-left:0; } }
+.farmer-contract-details { border:1px solid #e2e9dd; border-radius:10px; background:#fafbf8; }
+.farmer-contract-details summary { padding:13px 15px; color:#5b38ab; cursor:pointer; font-size:12px; font-weight:700; }
+.farmer-contract-detail-body { padding:0 15px 15px; color:#536957; font-size:12px; line-height:1.6; }
+.farmer-contract-detail-body > p { margin:0 0 12px; }
+.farmer-contract-stages { padding:12px; margin-bottom:12px; border-radius:8px; background:#f0f3ed; }
+.farmer-contract-stages p { margin:5px 0 0; text-transform:capitalize; }
+.farmer-agreement { padding:14px; border:1px solid #ded2ef; border-radius:9px; background:#f7f4fc; }
+.farmer-agreement h4 { margin:0; color:#1f3d2b; font-size:13px; }
+.farmer-agreement p { margin:6px 0; }
+.farmer-agreement pre { max-height:260px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; padding:12px; border-radius:8px; background:white; color:#344538; font:12px/1.6 'Geist Variable',system-ui,sans-serif; }
+.farmer-contract-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.farmer-contract-secondary { border-color:#dbe4d9; background:white; color:#1f3d2b; }
+.farmer-contract-ready { margin-top:14px; }
+.farmer-contract-ready span { display:flex; align-items:center; gap:6px; color:#31623c; font-weight:700; }
+.farmer-contract-ready p,.farmer-contract-hint { margin:8px 0 0; color:#78877b; font-size:11px; }

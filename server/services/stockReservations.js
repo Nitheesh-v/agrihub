@@ -1,13 +1,11 @@
 const mongoose = require("mongoose");
 const Crop = require("../models/Crop");
 const Order = require("../models/Order");
+const { activeHoldsExpression, heldQuantityExpression } = require("./cropAvailability");
 
 // Demo requests hold stock briefly; they do not create a real sale.
 const HOLD_MS = 15 * 60 * 1000;
 const conflict = (message) => Object.assign(new Error(message), { status: 409 });
-const activeHolds = (now) => ({
-  $filter: { input: { $ifNull: ["$reservations", []] }, as: "hold", cond: { $gt: ["$$hold.expiresAt", now] } },
-});
 
 // The crop writes and order insert must commit together. MongoDB requires a replica set or sharded cluster.
 async function reserveOrder({ user, requestKey, requestedItems }) {
@@ -36,8 +34,8 @@ async function reserveOrder({ user, requestKey, requestedItems }) {
         if (pricePaise !== Math.round(item.expectedPrice * 100)) {
           throw conflict("A crop price changed. Remove it from your cart and add it again to review the current price.");
         }
-        const active = activeHolds(now);
-        const held = { $sum: { $map: { input: active, as: "hold", in: "$$hold.quantity" } } };
+        const active = activeHoldsExpression(now);
+        const held = heldQuantityExpression(now);
         const reserved = await Crop.findOneAndUpdate({
           _id: crop._id, isContractCrop: false, price: crop.price,
           $expr: { $gte: [{ $subtract: ["$quantity", held] }, item.quantity] },
