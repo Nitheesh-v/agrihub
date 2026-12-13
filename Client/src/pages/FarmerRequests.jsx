@@ -3,6 +3,7 @@ import { useSelector } from "react-redux";
 import { ArrowRight, Clock3, Inbox, RefreshCw, Sprout } from "lucide-react";
 import { Link } from "react-router-dom";
 import API from "@/services/api";
+import RequestActivity from "@/components/marketplace/RequestActivity";
 import "./farmer.css";
 import "./farmerRequests.css";
 
@@ -38,10 +39,12 @@ export default function FarmerRequests() {
       <div className="request-empty"><span><Inbox size={30} strokeWidth={1.5} /></span><h2>A little quiet for now.</h2><p>New requests for your crops will appear here. Older requests made before the inbox was added are not included.</p><Link to="/farmer/add-crop" className="farmer-button farmer-button--dark">List a crop <ArrowRight size={15} /></Link></div> :
       <div className="request-list"><div className="request-list-title"><div><span className="farmer-overline">YOUR LATEST ACTIVITY</span><h2>Recent requests</h2></div><span>Showing up to 50</span></div>{requests.map((request) => {
         const expiry = request.reservationExpiresAt && new Date(request.reservationExpiresAt);
-        const held = expiry && expiry.getTime() > now;
-        return <article className="request-card" key={request._id}><div className="request-card-head"><div><span className="farmer-overline">REQUEST · {request._id.slice(-8).toUpperCase()}</span><p>{new Date(request.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p></div><span className={`request-status ${held ? "is-held" : "is-expired"}`}><Clock3 size={13} />{held ? "Stock held" : "Hold expired"}</span></div>
+        const validExpiry = expiry && !Number.isNaN(expiry.getTime());
+        const held = validExpiry && expiry.getTime() > now;
+        return <article className="request-card" key={request._id}><div className="request-card-head"><div><span className="farmer-overline">REQUEST · {request._id.slice(-8).toUpperCase()}</span><p>{new Date(request.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p></div><span className={`request-status ${held ? "is-held" : "is-expired"}`}><Clock3 size={13} />{held ? "Stock held" : validExpiry ? "Hold expired" : "Hold unknown"}</span></div>
           <div className="request-items">{request.items.map((item, index) => <div className="request-item" key={`${item.name}-${index}`}><span className="request-item-icon"><Sprout size={18} /></span><div><strong>{item.name || "Crop"}</strong><small>{item.quantity} units · {money(item.price)} per unit</small></div><b>{money(item.quantity * item.price)}</b></div>)}</div>
-          <div className="request-card-footer"><span>{held ? `Held until ${expiry.toLocaleString("en-IN")}` : "Stock is available again, subject to other holds."}</span><span>{request.status === "demo_paid" ? "Test payment recorded" : request.status === "pending" ? "Unpaid request" : "Status unverified"}</span></div></article>;
+          <div className="request-activity-wrap"><RequestActivity request={request} now={now} /></div>
+          <div className="request-card-footer"><span>{held ? `Held until ${expiry.toLocaleString("en-IN")}` : validExpiry ? "Stock is available again, subject to other holds." : "Stock hold information is unavailable."}</span><span>{request.status === "demo_paid" ? "Test payment recorded" : request.status === "pending" ? "Unpaid request" : "Status unverified"}</span></div></article>;
       })}<p className="request-history-note">Older requests made before this inbox was added are not included.</p></div>}
   </main>;
 }

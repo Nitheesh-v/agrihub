@@ -26,3 +26,5 @@
 .request-item b { margin-left: auto; }
 .request-card-footer { background: #f8f9f5; color: #6c7b6d; font-size: 11px; }
 @media (max-width: 560px) { .request-page .farmer-page-heading { align-items: flex-start; flex-direction: column; } .request-card-head, .request-card-footer { align-items: flex-start; flex-wrap: wrap; } }
+
+.request-activity-wrap { padding: 0 20px 15px; }

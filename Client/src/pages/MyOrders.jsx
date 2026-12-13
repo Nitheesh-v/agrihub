@@ -3,6 +3,7 @@ import { getMyOrders } from "@/services/orderService";
 import { getDemoStatus, hasPendingDemoVerification, payDemo } from "@/services/demoPaymentService";
 import { useSelector } from "react-redux";
 import { useLocation } from "react-router-dom";
+import RequestActivity from "@/components/marketplace/RequestActivity";
 
 const statusConfig = {
   delivered: { cls: "bg-emerald-100 text-emerald-800 border-emerald-200", bar: "#166534" },
@@ -94,7 +95,8 @@ export default function MyOrders() {
           {orders.map((order, i) => {
             const cfg = statusConfig[order.status] || statusConfig.pending;
             const expiresAt = order.reservationExpiresAt && new Date(order.reservationExpiresAt);
-            const held = expiresAt && expiresAt.getTime() > now;
+            const validExpiry = expiresAt && !Number.isNaN(expiresAt.getTime());
+            const held = validExpiry && expiresAt.getTime() > now;
             return (
               <div key={order._id} className={`bg-white rounded-2xl shadow-sm border border-green-100 overflow-hidden ani-fadeup stagger-${Math.min(i + 1, 5)} hover:shadow-md transition-shadow`}>
                 <div className="h-1.5" style={{ background: `linear-gradient(90deg,${cfg.bar},#86efac)` }} />
@@ -136,10 +138,12 @@ export default function MyOrders() {
                     <span className="text-lg font-black text-white">₹{order.totalAmount}</span>
                   </div>
                   <p className="mt-3 text-sm text-gray-600" role="status">
-                    {!expiresAt ? "Older request: stock was not reserved." : held
-                      ? `Stock held until ${expiresAt.toLocaleString("en-IN")}.`
-                      : "Stock hold expired; availability is no longer guaranteed."}
+                    {!expiresAt ? "Older request: stock was not reserved." : !validExpiry
+                      ? "Stock hold time unavailable; refresh and check availability." : held
+                        ? `Stock held until ${expiresAt.toLocaleString("en-IN")}.`
+                        : "Stock hold expired; availability is no longer guaranteed."}
                   </p>
+                  <RequestActivity request={order} now={now} />
                   {order.status === "pending" && demoEnabled && (
                     <button type="button" disabled={Boolean(paying)} onClick={() => handleDemo(order._id)}
                       className="mt-3 w-full rounded-xl bg-violet-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:opacity-60">
