@@ -32,7 +32,7 @@ async function reserveOrder({ user, requestKey, requestedItems }) {
           throw conflict("A crop has an invalid price. Please contact the farmer.");
         }
         if (pricePaise !== Math.round(item.expectedPrice * 100)) {
-          throw conflict("A crop price changed. Remove it from your cart and add it again to review the current price.");
+          throw conflict("A crop price changed. Refresh your cart and review the current price.");
         }
         const active = activeHoldsExpression(now);
         const held = heldQuantityExpression(now);
