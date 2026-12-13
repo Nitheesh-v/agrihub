@@ -51,8 +51,9 @@ const resolveTarget = async (user, body) => {
     if (!amountPaise || amountPaise < 100 || amountPaise > total - funded) throw error(409, "The stage amount is not valid for demo checkout.");
     return { kind, payer: user._id, contract: contract._id, stageId: stage._id, targetKey: `stage:${contract._id}:${stage._id}`, amountPaise };
   }
+  // Legacy contracts can contain zero-value stages, which cannot go through checkout.
   const stages = contract.paymentSchedule || [];
-  if (!contract.readyForSale || stages.some((stage) => !contract.demo?.stages?.some((paid) => same(paid.stageId, stage._id)))) {
+  if (!contract.readyForSale || stages.some((stage) => stage.amount !== 0 && !contract.demo?.stages?.some((paid) => same(paid.stageId, stage._id)))) {
     throw error(409, "Mark the crop ready and complete all demo stages first.");
   }
   const amountPaise = total - funded;
@@ -191,8 +192,9 @@ const applyDemoPayment = async (record) => {
     const contract = await Contract.findOne(base);
     const total = contract && paise(contract.payment?.totalAmount);
     const funded = contract?.demo?.fundedPaise || 0;
+    // Recheck the same stage rule before recording the verified final test payment.
     if (contract && total && total - funded === record.amountPaise && contract.readyForSale &&
-        contract.paymentSchedule.every((stage) => contract.demo?.stages?.some((paid) => same(paid.stageId, stage._id)))) {
+        contract.paymentSchedule.every((stage) => stage.amount === 0 || contract.demo?.stages?.some((paid) => same(paid.stageId, stage._id)))) {
       const fundedFilter = funded === 0 ? { $in: [0, null] } : funded;
       const updated = await Contract.findOneAndUpdate({ ...base, readyForSale: true, "demo.fundedPaise": fundedFilter, "demo.final.payment": { $exists: false } },
         { $set: { "demo.final": { amountPaise: record.amountPaise, payment: record._id, paidAt: new Date() } } }, { new: true });

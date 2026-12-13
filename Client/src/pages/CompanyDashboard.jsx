@@ -1,4 +1,5 @@
-import { createElement, useEffect, useState } from "react";
+import { createElement, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { ClipboardList, Clock3, MapPin, Sprout, UsersRound } from "lucide-react";
 import { useSelector } from "react-redux";
 import API from "@/services/api";
@@ -27,7 +28,7 @@ const S = `
 .cd-contract-card{background:#fff;border-radius:18px;border:1px solid #e8def9;overflow:hidden;box-shadow:0 2px 12px rgba(139,92,246,.06);transition:all .25s cubic-bezier(.22,1,.36,1);animation:cdUp .5s cubic-bezier(.22,1,.36,1) both;}
 .cd-contract-card:hover{box-shadow:0 8px 32px rgba(139,92,246,.1);transform:translateY(-2px);border-color:#dacbef;}
 .cd-contract-strip{height:3px;background:linear-gradient(90deg,var(--ag-forest),var(--ag-purple),#d3c4f4);}
-.cd-contract-head{display:flex;align-items:center;gap:1rem;padding:1.25rem;}
+.cd-contract-head{flex-wrap:wrap;display:flex;align-items:center;gap:1rem;padding:1.25rem;}
 .cd-contract-icon{width:46px;height:46px;border-radius:13px;background:var(--ag-purple-wash);border:1px solid #dacbef;display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0;}
 .cd-contract-name{font-family:'DM Serif Display',serif;font-size:1rem;color:var(--ag-forest);margin:0 0 3px;}
 .cd-contract-meta{font-size:.75rem;color:#94a3b8;}
@@ -56,32 +57,46 @@ const S = `
 .cd-empty-title{font-family:'DM Serif Display',serif;font-size:1rem;color:var(--ag-forest);margin-bottom:4px;}
 .cd-empty-sub{font-size:.82rem;color:#94a3b8;}
 @media(max-width:640px){.cd-stats{grid-template-columns:repeat(3,1fr);}.cd-stat-val{font-size:1.3rem;}.cd-applicant-row{flex-wrap:wrap;gap:.5rem;}.cd-applicant-actions{width:100%;justify-content:flex-end;}.cd-title{font-size:1.4rem;}}
+@media (prefers-reduced-motion: reduce) { .cd *, .cd *::before, .cd *::after { animation: none !important; transition: none !important; } }
 `;
 
 export default function CompanyDashboard() {
   const { token } = useSelector((s) => s.auth);
   const [contracts, setContracts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
 
   const fetchContracts = async () => {
-    const { data } = await API.get("/api/contracts/company", { headers: { Authorization: `Bearer ${token}` } });
-    setContracts(data);
+    setLoading(true); setError("");
+    try {
+      const { data } = await API.get("/api/contracts/company", { headers: { Authorization: `Bearer ${token}` } });
+      setContracts(data);
+    } catch { setError("Unable to load company contracts. Please try again."); }
+    finally { setLoading(false); }
   };
 
   useEffect(() => {
     let active = true;
     API.get("/api/contracts/company", { headers: { Authorization: `Bearer ${token}` } })
       .then(({ data }) => { if (active) setContracts(data); })
-      .catch(console.error);
+      .catch(() => { if (active) setError("Unable to load company contracts. Please try again."); })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [token]);
 
   const approve = async (contractId, farmerId) => {
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy(true); setMessage("");
     try {
       await API.put("/api/contracts/approve", { contractId, farmerId }, { headers: { Authorization: `Bearer ${token}` } });
+      setMessage("Farmer approved. Both parties can now review and sign the agreement.");
       await fetchContracts();
     } catch (err) {
-      alert(err.response?.data?.message || "Unable to approve the farmer.");
-    }
+      setMessage(err.response?.data?.message || "Unable to approve the farmer.");
+    } finally { busyRef.current = false; setBusy(false); }
   };
 
   const totalPending = contracts.reduce((a, c) => a + (c.applicants?.filter(x => x.status === "pending").length ?? 0), 0);
@@ -99,6 +114,12 @@ export default function CompanyDashboard() {
         <p className="cd-sub">Manage your contracts and farmer approvals</p>
       </div>
 
+      <div style={{display:"flex", gap:16, flexWrap:"wrap", marginBottom:20}}>
+        <Link to="/company/create-contract">Create contract →</Link><Link to="/company/contracts">Manage contracts →</Link>
+        <button type="button" onClick={fetchContracts} disabled={loading || busy}>Refresh</button>
+      </div>
+      {message && <p role="status">{message}</p>}
+      {loading ? <p role="status">Loading contracts…</p> : error ? <div role="alert"><p>{error}</p><button type="button" onClick={fetchContracts}>Try again</button></div> : <>
       <div className="cd-stats">
         {[
           { label:"Total contracts", value: contracts.length, cls:"blue", icon: ClipboardList },
@@ -157,8 +178,8 @@ export default function CompanyDashboard() {
                     </div>
                     <div className="cd-applicant-actions">
                       <span className={`cd-status-badge ${a.status}`}>{a.status}</span>
-                      {a.status === "pending" && (
-                        <button className="cd-approve-btn" onClick={() => approve(c._id, a.farmer._id)}>
+                      {a.status === "pending" && c.status === "open" && a.farmer?._id && (
+                        <button className="cd-approve-btn" disabled={busy} onClick={() => approve(c._id, a.farmer._id)}>
                           Approve
                         </button>
                       )}
@@ -170,6 +191,7 @@ export default function CompanyDashboard() {
           ))}
         </div>
       )}
+      </>}
     </div>
   );
 }

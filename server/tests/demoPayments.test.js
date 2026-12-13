@@ -315,3 +315,36 @@ test("a lost gateway create response is not retried as a new provider order", as
   assert.equal(create.mock.calls.length, 1);
   assert.equal(check.mock.calls.length, 0);
 });
+
+
+test("legacy zero-value stages do not block final demo checkout", async (t) => {
+  setup(t);
+  const contract = testContract();
+  contract.paymentSchedule.push({ stage: "harvest", amount: 0 });
+  contract.demo.fundedPaise = 50000;
+  contract.demo.stages.push(...contract.paymentSchedule.filter((stage) => stage.amount > 0).map((stage) => ({ stageId: stage._id, amountPaise: stage.amount * 100 })));
+  t.mock.method(Contract, "findOne", async () => contract);
+  t.mock.method(DemoPayment, "findOne", async () => null);
+  t.mock.method(DemoPayment, "create", async (data) => { const item = new DemoPayment(data); t.mock.method(item, "save", async () => item); return item; });
+  t.mock.method(gateway, "createOrder", async (data) => ({ id: "order_finalzero", amount: data.amount, currency: "INR" }));
+  const response = await post("/demo/create", company, { kind: "contract-final", contractId: contract.id });
+  assert.equal(response.status, 201);
+  assert.equal(response.body.amount, 50000);
+});
+
+
+test("legacy zero-value stages do not block verified final demo payment", async (t) => {
+  setup(t);
+  const contract = testContract();
+  contract.paymentSchedule.push({ stage: "harvest", amount: 0 });
+  contract.demo.fundedPaise = 50000;
+  contract.demo.stages.push(...contract.paymentSchedule.filter((stage) => stage.amount > 0).map((stage) => ({ stageId: stage._id, amountPaise: stage.amount * 100 })));
+  const record = receipt({ payer: company._id, kind: "contract-final", contract: contract._id, amountPaise: 50000 });
+  t.mock.method(DemoPayment, "findOne", async () => record);
+  t.mock.method(gateway, "fetchPayment", async () => ({ id: "pay_test123", order_id: record.gatewayOrderId, amount: 50000, currency: "INR", status: "captured" }));
+  t.mock.method(Contract, "findOne", async () => contract);
+  const apply = t.mock.method(Contract, "findOneAndUpdate", async () => contract);
+  t.mock.method(DemoPayment, "updateOne", async () => ({}));
+  assert.equal((await post("/demo/verify", company, details(record))).status, 200);
+  assert.equal(apply.mock.calls[0].arguments[1].$set["demo.final"].amountPaise, 50000);
+});

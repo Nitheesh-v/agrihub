@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { getCompanyContracts, approveFarmer, downloadAgreement, signAgreement } from "@/services/contractService";
 import { useSelector } from "react-redux";
 import { getDemoStatus, hasPendingDemoVerification, payDemo } from "@/services/demoPaymentService";
@@ -227,6 +228,7 @@ const S = `
   .cc-payment-label { font-size:.55rem; }
   .cc-payment-val { font-size:.78rem; }
 }
+@media (prefers-reduced-motion: reduce) { .cc *, .cc *::before, .cc *::after { animation: none !important; transition: none !important; } }
 `;
 
 const CROP_EMOJI = { tomato:"🍅", wheat:"🌾", rice:"🍚", corn:"🌽", cotton:"🌿", onion:"🧅", potato:"🥔" };
@@ -236,25 +238,34 @@ const initials = name => (name||"?").split(" ").map(w=>w[0]).join("").slice(0,2)
 export default function CompanyContracts() {
   const [contracts, setContracts] = useState([]);
   const [expanded, setExpanded] = useState({});
-  const [demoEnabled, setDemoEnabled] = useState(false);
+  const [demoEnabled, setDemoEnabled] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [paying, setPaying] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState("");
   const { token } = useSelector(s => s.auth);
 
   useEffect(() => {
     let active = true;
-    if (token) getCompanyContracts(token).then(({ data }) => { if (active) setContracts(data); }).catch(console.error);
+    if (token) getCompanyContracts(token).then(({ data }) => { if (active) setContracts(data); })
+      .catch(() => { if (active) setLoadError("Unable to load your contracts. Please try again."); })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [token]);
   const fetchContracts = async () => {
+    setLoading(true); setLoadError("");
     try { const { data } = await getCompanyContracts(token); setContracts(data); }
-    catch (error) { console.error(error); }
+    catch { setLoadError("Unable to load your contracts. Please try again."); }
+    finally { setLoading(false); }
   };
 
-  useEffect(() => { getDemoStatus(token).then(({ data }) => setDemoEnabled(data.enabled)).catch(() => setDemoEnabled(false)); }, [token]);
+  useEffect(() => { getDemoStatus(token).then(({ data }) => setDemoEnabled(data.enabled)).catch(() => setDemoEnabled(null)); }, [token]);
 
   const handleDemo = async (target) => {
-    setPaying(true);
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy(true); setPaying(true);
     setPaymentMessage("");
     try {
       await payDemo(target, token);
@@ -262,18 +273,18 @@ export default function CompanyContracts() {
       setPaymentMessage("Test payment verified. No real money was transferred.");
     } catch (err) {
       setPaymentMessage(err.response?.data?.message || err.message || "Demo payment failed.");
-    } finally { setPaying(false); }
+    } finally { busyRef.current = false; setBusy(false); setPaying(false); }
   };
 
-  const handleApprove = async (contractId, farmerId) => {
-    try { await approveFarmer(contractId, farmerId, token); fetchContracts(); }
-    catch (err) { alert(err.response?.data?.message || "Unable to approve the farmer."); }
+  const runAction = async (action, success) => {
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy(true); setPaymentMessage("");
+    try { await action(); setPaymentMessage(success); await fetchContracts(); }
+    catch (err) { setPaymentMessage(err.response?.data?.message || "Unable to complete the action. Please try again."); }
+    finally { busyRef.current = false; setBusy(false); }
   };
-
-  const handleSign = async id => {
-    try { await signAgreement(id, token); fetchContracts(); }
-    catch (err) { alert(err.response?.data?.message || "Unable to sign the agreement."); }
-  };
+  const handleApprove = (contractId, farmerId) => runAction(() => approveFarmer(contractId, farmerId, token), "Farmer approved. Review the agreement before signing.");
+  const handleSign = id => runAction(() => signAgreement(id, token), "Your signature was recorded.");
 
   const handleDownload = async id => {
     try {
@@ -294,18 +305,20 @@ export default function CompanyContracts() {
       <div className="cc-header">
         <div className="cc-eyebrow">Contract management</div>
         <h1 className="cc-title">My Contracts</h1>
-        <p className="cc-sub">{contracts.length} active contract{contracts.length !== 1 ? "s" : ""}</p>
+        <p className="cc-sub">Review your contracts, applicants and agreements.</p>
+        <div style={{display:"flex", gap:16, flexWrap:"wrap", marginTop:12}}><Link to="/company/create-contract">Create contract →</Link><button type="button" onClick={fetchContracts} disabled={loading || busy}>Refresh</button></div>
         <p role="status" style={{ marginTop: 12, padding: "10px 14px", borderRadius: 10, background: "#fffbeb", border: "1px solid #fde68a", color: "#92400e", fontSize: ".82rem" }}>
-          {demoEnabled ? "Razorpay Test Mode is enabled; no real money is transferred." : "Demo checkout is not configured."} Previous payment figures remain unverified and are separate from demo payments.
+          {demoEnabled === null ? "Test checkout availability could not be confirmed." : demoEnabled ? "Razorpay Test Mode is enabled; no real money is transferred." : "Demo checkout is not configured or is disabled."} Previous payment figures remain unverified and are separate from demo payments.
         </p>
         {paymentMessage && <p role="status" style={{ marginTop: 10, color: "#166534", fontSize: ".85rem" }}>{paymentMessage}</p>}
       </div>
 
-      {contracts.length === 0 ? (
+      {loading ? <p role="status">Loading contracts…</p> : loadError ? <div role="alert"><p>{loadError}</p><button type="button" onClick={fetchContracts}>Try again</button></div> : contracts.length === 0 ? (
         <div className="cc-empty">
           <div className="cc-empty-icon">📋</div>
           <div className="cc-empty-title">No contracts yet</div>
           <div className="cc-empty-sub">Create your first contract to start connecting with farmers</div>
+          <Link to="/company/create-contract">Create contract →</Link>
         </div>
       ) : (
         <div className="cc-list">
@@ -314,14 +327,14 @@ export default function CompanyContracts() {
             const fundedPaise = c.demo?.fundedPaise || 0;
             const totalPaise = Math.round((c.payment?.totalAmount || 0) * 100);
             const remainingPaise = Math.max(totalPaise - fundedPaise, 0);
-            const allStagesDemoPaid = (c.paymentSchedule || []).every(stage => c.demo?.stages?.some(paid => paid.stageId === stage._id));
+            const allStagesDemoPaid = (c.paymentSchedule || []).every(stage => stage.amount === 0 || c.demo?.stages?.some(paid => paid.stageId === stage._id));
 
             return (
               <div key={c._id} className="cc-card" style={{ animationDelay:`${i*0.07}s` }}>
                 <div className="cc-strip" />
 
                 {/* ── Card Header ── */}
-                <div className="cc-card-head" onClick={() => setExpanded(p => ({ ...p, [c._id]: !p[c._id] }))}>
+                <button type="button" className="cc-card-head" aria-expanded={!!isExpanded} aria-label={`${isExpanded ? "Collapse" : "Expand"} ${c.cropName} details`} onClick={() => setExpanded(p => ({ ...p, [c._id]: !p[c._id] }))} style={{width:"100%", border:0, background:"transparent", textAlign:"left", cursor:"pointer"}}>
                   <div className="cc-head-icon">{getCropEmoji(c.cropName)}</div>
                   <div className="cc-head-info">
                     <div className="cc-head-name">{c.cropName}</div>
@@ -337,7 +350,7 @@ export default function CompanyContracts() {
                       <path d="M6 9l6 6 6-6"/>
                     </svg>
                   </div>
-                </div>
+                </button>
 
                 {/* ── Payment Summary ── */}
                 <div className="cc-payments">
@@ -356,7 +369,7 @@ export default function CompanyContracts() {
                 {/* ── Action Buttons ── */}
                 <div className="cc-actions">
                   {c.status === "approved" && c.agreement?.text && !c.agreement?.companySigned && (
-                    <button className="cc-action-btn sign" onClick={() => handleSign(c._id)}>
+                    <button className="cc-action-btn sign" disabled={busy} onClick={() => handleSign(c._id)}>
                       ✍️ Sign agreement
                     </button>
                   )}
@@ -365,6 +378,7 @@ export default function CompanyContracts() {
                   </button>}
                 </div>
 
+                {c.agreement?.text && <p style={{margin:"0 1.25rem .75rem", fontSize:".8rem"}}>Company: {c.agreement.companySigned ? "Signed" : "Awaiting signature"} · Farmer: {c.agreement.farmerSigned ? "Signed" : "Awaiting signature"}</p>}
                 {c.agreement?.text && (
                   <details style={{ margin: "0 1.25rem 1rem", fontSize: ".8rem", color: "#475569" }}>
                     <summary style={{ cursor: "pointer", fontWeight: 600 }}>Review agreement</summary>
@@ -402,10 +416,10 @@ export default function CompanyContracts() {
                               <div className="cc-stage-amount">₹{stage.amount}</div>
                             </div>
                             <div className="cc-stage-right">
-                              {c.demo?.stages?.some(paid => paid.stageId === stage._id) ? (
+                              {stage.amount === 0 ? <span className="cc-badge">No stage amount</span> : c.demo?.stages?.some(paid => paid.stageId === stage._id) ? (
                                 <span className="cc-badge approved">Demo paid</span>
                               ) : demoEnabled && c.status === "active" && !c.demo?.final?.payment ? (
-                                <button type="button" className="cc-action-btn installment" disabled={paying}
+                                <button type="button" className="cc-action-btn installment" disabled={busy || paying}
                                   onClick={() => handleDemo({ kind: "contract-stage", contractId: c._id, stageId: stage._id })}>
                                   {hasPendingDemoVerification({ kind: "contract-stage", contractId: c._id, stageId: stage._id }) ? "Retry verification" : "Pay stage · test"}
                                 </button>
@@ -421,7 +435,7 @@ export default function CompanyContracts() {
                       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", fontSize: ".8rem", color: "#64748b" }}>
                         <span>{!c.readyForSale ? "Farmer must mark the crop ready." : !allStagesDemoPaid ? "Complete all demo stages first." : remainingPaise < 100 ? "No demo final payment due." : `Demo final: ₹${(remainingPaise / 100).toFixed(2)}`}</span>
                         {demoEnabled && c.status === "active" && c.readyForSale && allStagesDemoPaid && remainingPaise >= 100 && (
-                          <button type="button" className="cc-action-btn final" disabled={paying} onClick={() => handleDemo({ kind: "contract-final", contractId: c._id })}>
+                          <button type="button" className="cc-action-btn final" disabled={busy || paying} onClick={() => handleDemo({ kind: "contract-final", contractId: c._id })}>
                             {hasPendingDemoVerification({ kind: "contract-final", contractId: c._id }) ? "Retry verification" : "Pay final · test"}
                           </button>
                         )}
@@ -438,11 +452,11 @@ export default function CompanyContracts() {
                           <div className="cc-applicant-identity">
                             <div className="cc-applicant-avatar">{initials(a.farmer?.name)}</div>
                             <div style={{ minWidth:0 }}>
-                              <div className="cc-applicant-name">{a.farmer?.name}</div>
+                              <div className="cc-applicant-name">{a.farmer?.name || "Farmer unavailable"}</div>
                               <div className="cc-applicant-email">{a.farmer?.email}</div>
                             </div>
                           </div>
-                          <button className="cc-approve-btn" disabled={c.status !== "open" || a.status !== "pending"}
+                          <button className="cc-approve-btn" disabled={busy || !a.farmer?._id || c.status !== "open" || a.status !== "pending"}
                             onClick={() => handleApprove(c._id, a.farmer._id)}>
                             {a.status === "pending" && c.status === "open" ? "Approve" : a.status === "approved" ? "Approved ✓" : "Not selected"}
                           </button>

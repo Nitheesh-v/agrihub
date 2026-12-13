@@ -143,6 +143,7 @@ function createAgreementPdf(contract) {
     field("Insurance provider", data.insurance.provider);
     field("Coverage", money(data.insurance.coverageAmount));
     field("Insurance status", data.insurance.status);
+    text("Insurance details are declared by the company and have not been independently verified.");
   } else text("No insurance provider is recorded.");
 
   heading("Signatures");

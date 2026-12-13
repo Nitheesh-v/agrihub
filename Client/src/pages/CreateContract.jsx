@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { createContract } from "@/services/contractService";
 import { useSelector } from "react-redux";
 
@@ -218,6 +219,7 @@ const S = `
   .crc-stage-grid { grid-template-columns: 1fr 1fr; }
   .crc-page-title { font-size: 1.3rem; }
 }
+@media (prefers-reduced-motion: reduce) { .crc *, .crc *::before, .crc *::after { animation: none !important; transition: none !important; } }
 `;
 
 const STAGES = [
@@ -233,19 +235,22 @@ const SECTIONS = [
   { id: "insurance",strip: "teal",   icon: "teal",   emoji: "🛡️", title: "Insurance" },
 ];
 
-function Field({ label, placeholder, value, onChange, type = "text", prefix }) {
+function Field({ label, placeholder, value, onChange, type = "text", prefix, required = false, min, max, step }) {
+  const id = `contract-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
     <div className="crc-field">
-      <label className="crc-label">{label}</label>
+      <label className="crc-label" htmlFor={id}>{label}</label>
       <div className="crc-input-wrap">
         {prefix && <span className="crc-prefix">{prefix}</span>}
         <input
+          id={id}
           autoComplete="off"
           type={type}
+          min={min} max={max} step={step}
           placeholder={placeholder}
           value={value}
           onChange={onChange}
-          required={false}
+          required={required}
           className={`crc-input ${value ? "filled" : ""} ${prefix ? "has-prefix" : ""}`}
         />
       </div>
@@ -265,6 +270,7 @@ export default function CreateContract() {
   const [coverageAmount, setCoverageAmount] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [error, setError] = useState("");
   const { token } = useSelector(s => s.auth);
 
   const set = k => e => setForm(p => ({ ...p, [k]: e.target.value }));
@@ -276,6 +282,15 @@ export default function CreateContract() {
 
   const handleSubmit = async e => {
     e.preventDefault();
+    if (loading) return;
+    setError("");
+    setSuccess(false);
+    if (riskEnabled && (farmerShare === "" || companyShare === "" || Number(farmerShare) + Number(companyShare) !== 100)) {
+      setError("Enter both risk shares; they must add up to 100%."); return;
+    }
+    if (Boolean(insuranceProvider.trim()) !== Boolean(coverageAmount && Number(coverageAmount) > 0)) {
+      setError("Provide both an insurance provider and positive coverage, or leave both blank."); return;
+    }
     setLoading(true);
     try {
       await createContract({
@@ -296,12 +311,13 @@ export default function CreateContract() {
         insurance: {
           provider: insuranceProvider,
           coverageAmount: Number(coverageAmount),
-          status: insuranceProvider ? "Active" : "Not Active",
         },
       }, token);
       setSuccess(true);
       setForm({ cropName:"", quantity:"", price:"", location:"", sowingAmount:"", growthAmount:"", harvestAmount:"" });
-      setTimeout(() => setSuccess(false), 4000);
+      setRiskEnabled(false); setFarmerShare(""); setCompanyShare(""); setInsuranceProvider(""); setCoverageAmount("");
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to create the contract. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -326,10 +342,11 @@ export default function CreateContract() {
               <svg viewBox="0 0 24 24" style={{ width:16, height:16, stroke:"#166534", fill:"none", strokeWidth:2.5, flexShrink:0 }}>
                 <path d="M20 6L9 17l-5-5"/>
               </svg>
-              Contract created successfully! Farmers can now apply.
+              Contract created successfully! Farmers can now apply. <Link to="/company/contracts">View contracts →</Link>
             </div>
           )}
 
+          {error && <p role="alert" style={{padding: "12px 16px", color: "#991b1b", background: "#fef2f2", borderRadius: 10}}>{error}</p>}
           <form onSubmit={handleSubmit} style={{ display:"flex", flexDirection:"column", gap:0 }}>
 
             {/* ── Crop Details ── */}
@@ -340,12 +357,12 @@ export default function CreateContract() {
                 <h2 className="crc-section-title">Crop Details</h2>
               </div>
               <div className="crc-section-body">
-                <Field label="Crop name" placeholder="e.g. Wheat, Tomatoes, Rice" value={form.cropName} onChange={set("cropName")} />
+                <Field required label="Crop name" placeholder="e.g. Wheat, Tomatoes, Rice" value={form.cropName} onChange={set("cropName")} />
                 <div className="crc-grid-2">
-                  <Field label="Quantity" placeholder="e.g. 500 kg" value={form.quantity} onChange={set("quantity")} />
-                  <Field label="Price per unit" placeholder="e.g. 40" type="number" value={form.price} onChange={set("price")} prefix="₹" />
+                  <Field required type="number" min="1" max="1000000" step="1" label="Quantity" placeholder="e.g. 500" value={form.quantity} onChange={set("quantity")} />
+                  <Field required min="0.01" step="0.01" label="Price per unit" placeholder="e.g. 40" type="number" value={form.price} onChange={set("price")} prefix="₹" />
                 </div>
-                <Field label="Location" placeholder="e.g. Coimbatore, Tamil Nadu" value={form.location} onChange={set("location")} />
+                <Field required label="Location" placeholder="e.g. Coimbatore, Tamil Nadu" value={form.location} onChange={set("location")} />
               </div>
             </div>
 
@@ -358,7 +375,7 @@ export default function CreateContract() {
               </div>
               <div className="crc-section-body">
                 <p style={{ fontSize:".8rem", color:"#64748b", margin:0 }}>
-                  Split the total investment across three crop growth stages. The farmer receives each tranche when they reach that stage.
+                  Optionally declare amounts for each stage. Test checkout does not transfer money to the farmer. Each nonzero stage and any remaining final amount must be at least ₹1; the stage total cannot exceed the contract value.
                 </p>
                 <div className="crc-stage-grid">
                   {STAGES.map(({ key, label, emoji, sub }) => (
@@ -369,7 +386,7 @@ export default function CreateContract() {
                       <div style={{ display:"flex", alignItems:"center", gap:4 }}>
                         <span style={{ fontSize:".85rem", fontWeight:700, color:"#94a3b8" }}>₹</span>
                         <input
-                          type="number"
+                          type="number" min="0" step="0.01" aria-label={`${label} stage amount`}
                           className="crc-stage-input"
                           placeholder="0"
                           value={form[key]}
@@ -383,7 +400,7 @@ export default function CreateContract() {
 
                 {/* Live total */}
                 <div className="crc-total-bar">
-                  <span className="crc-total-label">💰 Total investment</span>
+                  <span className="crc-total-label">💰 Declared stage total</span>
                   <span className="crc-total-val">₹{totalFunding.toLocaleString()}</span>
                 </div>
               </div>
@@ -396,7 +413,7 @@ export default function CreateContract() {
                 <div className="crc-section-icon amber">⚖️</div>
                 <h2 className="crc-section-title">Risk Sharing</h2>
                 {/* Toggle in header */}
-                <button type="button" className="crc-toggle" onClick={() => setRiskEnabled(v => !v)} title="Toggle risk sharing">
+                <button type="button" className="crc-toggle" aria-label="Risk sharing" aria-pressed={riskEnabled} onClick={() => setRiskEnabled(v => !v)} title="Toggle risk sharing">
                   <div className={`crc-toggle-track ${riskEnabled?"on":""}`} />
                   <div className={`crc-toggle-thumb ${riskEnabled?"on":""}`} />
                 </button>
@@ -408,8 +425,8 @@ export default function CreateContract() {
                       Define how losses are shared between you and the farmer in case of crop failure.
                     </p>
                     <div className="crc-grid-2">
-                      <Field label="Farmer share (%)" placeholder="e.g. 40" type="number" value={farmerShare} onChange={e => setFarmerShare(e.target.value)} />
-                      <Field label="Company share (%)" placeholder="e.g. 60" type="number" value={companyShare} onChange={e => setCompanyShare(e.target.value)} />
+                      <Field required min="0" max="100" step="any" label="Farmer share (%)" placeholder="e.g. 40" type="number" value={farmerShare} onChange={e => setFarmerShare(e.target.value)} />
+                      <Field required min="0" max="100" step="any" label="Company share (%)" placeholder="e.g. 60" type="number" value={companyShare} onChange={e => setCompanyShare(e.target.value)} />
                     </div>
                     {farmerShare && companyShare && (
                       <div style={{ display:"flex", alignItems:"center", gap:8, padding:".625rem .875rem", background:"#fffbeb", border:"1px solid #fde68a", borderRadius:10, fontSize:".8rem", color:"#92400e" }}>
@@ -437,11 +454,12 @@ export default function CreateContract() {
                 <span style={{ fontSize:".7rem", color:"#94a3b8", fontStyle:"italic" }}>Optional</span>
               </div>
               <div className="crc-section-body">
+                <p style={{fontSize:".8rem", color:"#64748b", margin:0}}>Provider and coverage are declared by you and are not verified by AgriHub.</p>
                 <Field label="Insurance provider" placeholder="e.g. LIC, IFFCO-Tokio" value={insuranceProvider} onChange={e => setInsuranceProvider(e.target.value)} />
-                <Field label="Coverage amount" placeholder="e.g. 50000" type="number" value={coverageAmount} onChange={e => setCoverageAmount(e.target.value)} prefix="₹" />
+                <Field min="0" step="0.01" label="Coverage amount" placeholder="e.g. 50000" type="number" value={coverageAmount} onChange={e => setCoverageAmount(e.target.value)} prefix="₹" />
                 {insuranceProvider && (
                   <div style={{ display:"flex", alignItems:"center", gap:6, padding:".5rem .875rem", background:"#f4f0e8", border:"1px solid #5eead4", borderRadius:9, fontSize:".78rem", color:"#134e4a" }}>
-                    ✅ Insurance: <strong>{insuranceProvider}</strong>{coverageAmount && ` · ₹${Number(coverageAmount).toLocaleString()} coverage`}
+                    Declared insurance (not verified): <strong>{insuranceProvider}</strong>{coverageAmount && ` · ₹${Number(coverageAmount).toLocaleString()} coverage`}
                   </div>
                 )}
               </div>

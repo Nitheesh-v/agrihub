@@ -19,56 +19,75 @@ const generateAgreement = require("../utils/generateAgreement");
 
 const { createAgreementPdf } = require("../services/agreementPdf");
 
-// 🏢 Company creates contract
+const toPaise = (value) => {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
+  const paise = Math.round(value * 100);
+  return Number.isSafeInteger(paise) && Math.abs(value * 100 - paise) <= 0.000001 ? paise : null;
+};
+
 exports.createContract = async (req, res) => {
-  try {
-    const {
-      cropName,
-      quantity,
-      price,
-      location,
-      paymentSchedule,
-    } = req.body;
-
-    if (!paymentSchedule || !Array.isArray(paymentSchedule)) {
-      return res.status(400).json({ message: "Invalid payment schedule" });
+  // 1. Validate company-provided crop, stage, risk and insurance terms.
+  const { cropName, quantity, price, location, paymentSchedule, riskSharing, insurance } = req.body || {};
+  const unitPaise = toPaise(price);
+  if (typeof cropName !== "string" || !cropName.trim() || cropName.trim().length > 100 ||
+      typeof location !== "string" || !location.trim() || location.trim().length > 150 ||
+      !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000 || !unitPaise ||
+      !Number.isSafeInteger(unitPaise * quantity) || !Array.isArray(paymentSchedule) || paymentSchedule.length > 3) {
+    return res.status(400).json({ message: "Enter a crop, location, positive whole-number quantity, valid price and up to three funding stages." });
+  }
+  const totalPaise = unitPaise * quantity;
+  const stages = [];
+  const seen = new Set();
+  let stageTotal = 0;
+  for (const stage of paymentSchedule) {
+    const name = typeof stage?.stage === "string" ? stage.stage.toLowerCase() : "";
+    const amount = toPaise(stage?.amount);
+    if (!["sowing", "growth", "harvest"].includes(name) || seen.has(name) || amount === null || (amount > 0 && amount < 100)) {
+      return res.status(400).json({ message: "Each funding stage must be unique and either zero or at least ₹1, with up to two decimal places." });
     }
-
-    const cropValue = Number(price) * Number(quantity);
-
-    const contract = await Contract.create({
-      company: req.user._id,
-      cropName,
-      quantity,
-      price,
-      location,
-
-      payment: {
-        totalAmount: cropValue,
-
-        fundedAmount: 0,
-
-        // ✅ FIXED
-        finalPayable: cropValue,
-        remainingAmount: cropValue,
-      },
-
-      paymentSchedule: paymentSchedule.map((s) => ({
-        stage: s.stage.toLowerCase(),
-        amount: Number(s.amount),
-        status: "pending",
-      })),
-
-      paymentHistory: [],
-      applicants: [],
-      status: "open",
-    });
-
-    res.status(201).json(contract);
-
-  } catch (err) {
-    console.error("🔥 CREATE CONTRACT ERROR:", err);
-    res.status(500).json({ message: err.message });
+    seen.add(name);
+    stageTotal += amount;
+    if (!Number.isSafeInteger(stageTotal) || stageTotal > totalPaise) return res.status(400).json({ message: "Stage funding cannot exceed the contract value." });
+    if (amount > 0) stages.push({ stage: name, amount: amount / 100, status: "pending" });
+  }
+  if (totalPaise - stageTotal > 0 && totalPaise - stageTotal < 100) {
+    return res.status(400).json({ message: "The remaining final amount must be zero or at least ₹1 for Test Mode checkout." });
+  }
+  let risk = { enabled: false };
+  if (riskSharing !== undefined && (!riskSharing || typeof riskSharing !== "object" || typeof riskSharing.enabled !== "boolean")) {
+    return res.status(400).json({ message: "Provide valid risk-sharing settings." });
+  }
+  if (riskSharing?.enabled) {
+    const { farmerPercentage, companyPercentage } = riskSharing;
+    if (typeof farmerPercentage !== "number" || typeof companyPercentage !== "number" ||
+        !Number.isFinite(farmerPercentage) || !Number.isFinite(companyPercentage) ||
+        farmerPercentage < 0 || companyPercentage < 0 || farmerPercentage > 100 || companyPercentage > 100 ||
+        Math.abs(farmerPercentage + companyPercentage - 100) > 0.000001) {
+      return res.status(400).json({ message: "Risk shares must be between 0 and 100 and total 100%." });
+    }
+    risk = { enabled: true, farmerPercentage, companyPercentage };
+  }
+  let cover;
+  if (insurance !== undefined) {
+    if (!insurance || typeof insurance !== "object" || typeof insurance.provider !== "string" || insurance.provider.trim().length > 150) {
+      return res.status(400).json({ message: "Provide a valid insurance provider and coverage." });
+    }
+    const provider = insurance.provider.trim();
+    const coverage = toPaise(insurance.coverageAmount);
+    if (coverage === null || (provider && coverage < 1) || (!provider && coverage !== 0)) {
+      return res.status(400).json({ message: "Provide both an insurance provider and a positive coverage amount, or leave both blank." });
+    }
+    if (provider) cover = { provider, coverageAmount: coverage / 100, status: "Declared, unverified" };
+  }
+  try {
+    // 2. Save only validated terms; the authenticated company owns the open contract.
+    const contract = await Contract.create({ company: req.user._id, cropName: cropName.trim(), quantity, price: unitPaise / 100,
+      location: location.trim(), payment: { totalAmount: totalPaise / 100, fundedAmount: 0, finalPayable: totalPaise / 100 },
+      paymentSchedule: stages, riskSharing: risk, ...(cover ? { insurance: cover } : {}), status: "open" });
+    // 3. Return the saved contract; no real payment or insurance verification has occurred.
+    return res.status(201).json(contract);
+  } catch {
+    return res.status(500).json({ message: "Unable to create the contract. Please try again." });
   }
 };
 // 👨‍🌾 Farmer views contracts
@@ -104,18 +123,16 @@ exports.applyContract = async (req, res) => {
   }
 };
 
-// 🏢 Company view own contracts
 exports.getCompanyContracts = async (req, res) => {
   try {
-    const contracts = await Contract.find({
-      company: req.user.id,
-    })
-      .populate("company", "name email companyDetails") // ✅ ADD THIS
-      .populate("applicants.farmer", "name email");
-
-    res.json(contracts);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    // 1. The authenticated company requests its contracts.
+    // 2. Load only its records and relevant applicant details.
+    const contracts = await Contract.find({ company: req.user.id })
+      .populate("company", "name email companyDetails").populate("applicants.farmer", "name email");
+    // 3. Return the company's records to the frontend.
+    return res.json(contracts);
+  } catch {
+    return res.status(500).json({ message: "Unable to load company contracts." });
   }
 };
 // 🏢 Company approves farmer

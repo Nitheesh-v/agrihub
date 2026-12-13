@@ -21,6 +21,9 @@ Status: ${contract.insurance.status}
     `;
   }
 
+  const stages = (contract.paymentSchedule || []).filter((stage) => stage.amount > 0)
+    .map((stage) => `${stage.stage}: Rs. ${stage.amount}`).join("\n") || "No stage funding specified";
+
   return `
 CONTRACT AGREEMENT
 
@@ -43,8 +46,8 @@ Farmer: ${farmerName}
 💰 Payment Details:
 
 Total Amount: Rs. ${contract.payment?.totalAmount || 0}
-Advance Paid: Rs. ${contract.payment?.advancePaid || 0}
-Remaining Amount: Rs. ${contract.payment?.remainingAmount || 0}
+Stage funding (declared amounts, not proof of payment):
+${stages}
 
 ----------------------------------------
 
@@ -63,7 +66,7 @@ ${insuranceText}
 1. Farmer agrees to cultivate and deliver the crop.
 2. Company agrees to purchase at agreed price.
 3. Payment will be completed after harvest.
-4. Risk sharing & insurance apply if enabled.
+4. Risk-sharing terms are as declared above. Any insurance details are unverified; coverage must be confirmed independently.
 
 ----------------------------------------
 
@@ -73,26 +76,7 @@ ${insuranceText}
 
 ✍️ Signatures:
 
-Farmer Signed: ${contract.agreement?.farmerSigned ? "Yes" : "No"}
-Company Signed: ${contract.agreement?.companySigned ? "Yes" : "No"}
-
-----------------------------------------
-
-Farmer Signature:
-${contract.agreement?.farmerSigned ? farmerName : "____________________"}
-
-Company Signature:
-${contract.agreement?.companySigned ? companyName : "____________________"}
-
-----------------------------------------
-
-Final Status:
-${
-  contract.agreement?.farmerSigned &&
-  contract.agreement?.companySigned
-    ? "Agreement Completed ✅"
-    : "Pending Signatures ⏳"
-}
+Current signature status is shown separately in the agreement view and PDF.
 
 ----------------------------------------
 `;
